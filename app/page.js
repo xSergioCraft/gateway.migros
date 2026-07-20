@@ -15,7 +15,7 @@ const JOB = {
   about:
     "Migros Corporation is hiring new members for the Public Affairs department. We're looking for responsible, level-headed people who care about the community and can handle sensitive cases with discretion. Successful applicants join the Corporate Team as Intern Corporate. Every application is reviewed in full before results are posted in #careers. Please don't DM staff with questions — open a ticket in our communications server instead.",
   signoff:
-    "— Kaan34, Public Affairs Director · Kaan34@migros.net\n— Aylin_PA, Assistant Public Affairs Director · Aylin_PA@migros.net",
+    "— Sergito934, Head Of Public Affairs · xSergio@migros.net\n",
   activity: "180 minutes and 1 (one) shift session per week.",
   responsibilities: [
     "Handle enquiries from staff and customers",
