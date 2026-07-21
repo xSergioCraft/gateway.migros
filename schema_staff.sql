@@ -66,5 +66,5 @@ insert into job_postings (
 -- before running this, so you have admin access to the staff panel from the start.
 -- You can add more people later from inside the staff panel itself.
 insert into staff_whitelist (match_type, match_value, permission_level)
-values ('username', 'Sergito934', 'admin')
+values ('username', 'sergito934', 'admin')
 on conflict do nothing;
