@@ -1,65 +1,30 @@
 "use client";
 
-import { useEffect, useState } from "react";
-
-const JOB = {
-  slug: "public-affairs",
-  title: "Migros Corporation Public Affairs Applications",
-  dept: "Public Affairs",
-  location: "Migros Corporation Stores",
-  pay: "Not Paid",
-  type: "Full time",
-  posted: "Posted 6 days ago",
-  reqCount: 8,
-  status: "OPEN",
-  about:
-    "Migros Corporation is hiring new members for the Public Affairs department. We're looking for responsible, level-headed people who care about the community and can handle sensitive cases with discretion. Successful applicants join the Corporate Team as Intern Corporate. Every application is reviewed in full before results are posted in #careers. Please don't DM staff with questions — open a ticket in our communications server instead.",
-  signoff:
-    "— Sergito934, Head Of Public Affairs",
-  activity: "180 minutes and 1 (one) shift session per week.",
-  responsibilities: [
-    "Handle enquiries from staff and customers",
-    "Handle appeals (acquired at Senior Corporate and above)",
-    "Handle moderation, both in-game and in our communications server",
-    "Host store shifts",
-    "Handle support tickets",
-  ],
-  requirements: [
-    "You must be at least 13 years of age.",
-    "You must not have any major previous moderation action.",
-    "You must be able to dedicate at least 3 hours in game a week.",
-    "You must be able to host or co-host at least one (1) shift in game a week.",
-    "You must be professional and mature.",
-    "You must be able to work in a team.",
-    "You should have previous experience with Roblox group management.",
-    "You should have some experience with admin permissions, both Roblox and Discord.",
-  ],
-};
-
-const QUESTIONS = [
-  { id: "q1", label: "What is your Roblox Username?" },
-  { id: "q2", label: "What is your Discord Username?" },
-  { id: "q3", label: "What age group are you in?" },
-  { id: "q4", label: "Why would you like to join the Public Affairs team at Migros Corporation?" },
-  { id: "q5", label: "Why should we pick you, over other applicants?" },
-  { id: "q6", label: "What would you bring to the Public Affairs team?" },
-  { id: "t2", label: "Give us an example of a time you had a disagreement and how you overcame it, and what you learnt from it." },
-];
-
-const SECTION_QUESTIONS = [["q1", "q2", "q3"], ["q4","q5", "q6"]];
-const TOTAL_SECTIONS = SECTION_QUESTIONS.length;
+import { useEffect, useState, Fragment } from "react";
 
 function sentenceCount(txt) {
   return (txt.match(/[.!?]+(\s|$)/g) || []).length;
 }
 
+function chunk(arr, size) {
+  const out = [];
+  for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
+  return out;
+}
+
+const LEVEL_LABEL = { reviewer: "Revisor", manager: "Gestor de puestos", admin: "Admin total" };
+
 export default function Page() {
-  const [view, setView] = useState("landing");
+  const [view, setView] = useState("landing"); // landing | apply | staff
+  const [postings, setPostings] = useState([]);
+  const [selectedSlug, setSelectedSlug] = useState(null);
+  const [posting, setPosting] = useState(null);
   const [section, setSection] = useState(0);
   const [answers, setAnswers] = useState({});
 
   const [authUser, setAuthUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
+  const [staff, setStaff] = useState(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [authTab, setAuthTab] = useState("login");
   const [authBusy, setAuthBusy] = useState(false);
@@ -73,6 +38,7 @@ export default function Page() {
 
   useEffect(() => {
     fetchMe();
+    fetchPostings();
   }, []);
 
   async function fetchMe() {
@@ -81,9 +47,36 @@ export default function Page() {
       const res = await fetch("/api/auth/me");
       const data = await res.json();
       setAuthUser(data.user);
+      if (data.user) {
+        const sRes = await fetch("/api/staff/me");
+        const sData = await sRes.json();
+        setStaff(sData.staff);
+      } else {
+        setStaff(null);
+      }
     } finally {
       setAuthLoading(false);
     }
+  }
+
+  async function fetchPostings() {
+    const res = await fetch("/api/postings");
+    const data = await res.json();
+    setPostings(data.postings || []);
+  }
+
+  async function openApply(slug) {
+    const res = await fetch(`/api/postings/${slug}`);
+    const data = await res.json();
+    if (!res.ok) {
+      alert(data.error || "Esta publicación ya no está disponible.");
+      return;
+    }
+    setPosting(data.posting);
+    setSelectedSlug(slug);
+    setSection(0);
+    setAnswers({});
+    setView("apply");
   }
 
   function resetAuthFlow() {
@@ -166,20 +159,23 @@ export default function Page() {
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
     setAuthUser(null);
+    setStaff(null);
+    if (view === "staff") setView("landing");
   }
 
   async function submitApplication() {
     const res = await fetch("/api/application", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ jobSlug: JOB.slug, answers }),
+      body: JSON.stringify({ jobSlug: selectedSlug, answers }),
     });
     const data = await res.json();
     if (!res.ok) {
       alert(data.error || "Could not submit your application.");
       return;
     }
-    setSection(TOTAL_SECTIONS + 1);
+    const totalSections = chunk(posting.questions || [], 2).length;
+    setSection(totalSections + 1);
     await fetchMe();
   }
 
@@ -194,6 +190,11 @@ export default function Page() {
           </div>
         </div>
         <div className="topbar-right">
+          {staff && (
+            <button className="btn btn-ghost btn-sm" onClick={() => setView("staff")}>
+              Staff panel
+            </button>
+          )}
           <span>{authLoading ? "..." : authUser ? "@" + authUser.username : "Not signed in"}</span>
           <button className="profile-btn" onClick={() => setProfileOpen((v) => !v)}>
             {authUser?.avatarUrl ? <img src={authUser.avatarUrl} alt="" /> : <span>👤</span>}
@@ -223,10 +224,11 @@ export default function Page() {
         </div>
       </div>
 
-      {view === "landing" ? (
-        <Landing onApply={() => { setView("apply"); setSection(0); }} />
-      ) : (
+      {view === "landing" && <Landing postings={postings} onApply={openApply} />}
+
+      {view === "apply" && posting && (
         <Apply
+          posting={posting}
           section={section}
           setSection={setSection}
           answers={answers}
@@ -238,6 +240,10 @@ export default function Page() {
         />
       )}
 
+      {view === "staff" && staff && (
+        <StaffPanel staff={staff} onBack={() => setView("landing")} onPostingsChanged={fetchPostings} />
+      )}
+
       <footer>
         Migros Corporation is a Roblox group and is not affiliated with, endorsed by, or connected to Migros Ticaret A.Ş. or any real retail company.
       </footer>
@@ -245,69 +251,76 @@ export default function Page() {
   );
 }
 
-function Landing({ onApply }) {
+function Landing({ postings, onApply }) {
   return (
     <>
       <div className="hero">
-        <div className="eyebrow"><span className="dot"></span>NOW HIRING · PUBLIC AFFAIRS</div>
+        <div className="eyebrow"><span className="dot"></span>NOW HIRING</div>
         <h1>Want to join the Staffing Team?</h1>
         <p>Explore careers across our fast-growing, highly organized, and forever-expanding retail community.</p>
       </div>
       <div className="listings">
-        <div className="job-card">
-          <div className="job-stub"></div>
-          <div className="job-body">
-            <div className="job-top">
-              <div>
-                <p className="job-title">{JOB.title}</p>
-                <p className="job-dept">{JOB.dept}</p>
+        {postings.length === 0 && (
+          <p style={{ textAlign: "center", color: "var(--muted)" }}>No hay puestos abiertos por el momento.</p>
+        )}
+        {postings.map((job) => (
+          <div className="job-card" key={job.slug}>
+            <div className="job-stub"></div>
+            <div className="job-body">
+              <div className="job-top">
+                <div>
+                  <p className="job-title">{job.title}</p>
+                  <p className="job-dept">{job.dept}</p>
+                </div>
+                <span className="status-pill">OPEN</span>
               </div>
-              <span className="status-pill">{JOB.status}</span>
-            </div>
-            <p className="job-meta">{JOB.reqCount} requirements · {JOB.posted}</p>
-            <div className="job-foot">
-              <span className="job-req">Migros Corporation Public Affairs Department Applications</span>
-              <button className="btn btn-amber" onClick={onApply}>View &amp; Apply</button>
+              <p className="job-meta">{job.req_count} requirements</p>
+              <div className="job-foot">
+                <span className="job-req">Migros Corporation {job.dept} Department Applications</span>
+                <button className="btn btn-amber" onClick={() => onApply(job.slug)}>View &amp; Apply</button>
+              </div>
             </div>
           </div>
-        </div>
+        ))}
       </div>
     </>
   );
 }
 
-function Apply({ section, setSection, answers, setAnswers, authUser, openProfile, onBack, onSubmit }) {
+function Apply({ posting, section, setSection, answers, setAnswers, authUser, openProfile, onBack, onSubmit }) {
+  const sections = chunk(posting.questions || [], 2);
+  const totalSections = sections.length;
+
   return (
     <div className="apply-wrap">
       <div>
         <button className="back-link" onClick={onBack}>&larr; Back to careers</button>
-        <h1 className="role-title">{JOB.title}</h1>
+        <h1 className="role-title">{posting.title}</h1>
         <div className="tag-row">
-          <span className="tag">📍 <b>{JOB.location}</b></span>
-          <span className="tag">💰 <b>{JOB.pay}</b></span>
-          <span className="tag">🕓 <b>{JOB.type}</b></span>
-          <span className="tag">🗓 <b>{JOB.posted}</b></span>
+          <span className="tag">📍 <b>{posting.location}</b></span>
+          <span className="tag">💰 <b>{posting.pay}</b></span>
+          <span className="tag">🕓 <b>{posting.job_type}</b></span>
         </div>
 
         <div className="role-block">
           <h3>About the role</h3>
-          <p>{JOB.about}</p>
-          <p className="signoff">{JOB.signoff.split("\n").map((l, i) => <span key={i}>{l}<br /></span>)}</p>
+          <p>{posting.about}</p>
+          <p className="signoff">{(posting.signoff || "").split("\n").map((l, i) => <span key={i}>{l}<br /></span>)}</p>
         </div>
 
         <div className="role-block">
           <h3>Activity requirements</h3>
-          <p>{JOB.activity}</p>
+          <p>{posting.activity}</p>
         </div>
 
         <div className="role-block">
           <h3>Key responsibilities</h3>
-          <ul>{JOB.responsibilities.map((r, i) => <li key={i}>{r}</li>)}</ul>
+          <ul>{(posting.responsibilities || []).map((r, i) => <li key={i}>{r}</li>)}</ul>
         </div>
 
         <div className="role-block">
           <h3>Requirements</h3>
-          <ul>{JOB.requirements.map((r, i) => <li key={i}>{r}</li>)}</ul>
+          <ul>{(posting.requirements || []).map((r, i) => <li key={i}>{r}</li>)}</ul>
         </div>
       </div>
 
@@ -318,28 +331,30 @@ function Apply({ section, setSection, answers, setAnswers, authUser, openProfile
         </div>
         <div className="form-card-body">
           {section === 0 && (
-            <IdentityStep authUser={authUser} openProfile={openProfile} onContinue={() => setSection(1)} />
+            <IdentityStep authUser={authUser} openProfile={openProfile} onContinue={() => setSection(1)} totalSections={totalSections} />
           )}
-          {section >= 1 && section <= TOTAL_SECTIONS && (
+          {section >= 1 && section <= totalSections && (
             <QuestionSection
               section={section}
+              totalSections={totalSections}
+              questions={sections[section - 1]}
               setSection={setSection}
               answers={answers}
               setAnswers={setAnswers}
               onSubmit={onSubmit}
             />
           )}
-          {section > TOTAL_SECTIONS && <Confirm />}
+          {section > totalSections && section !== 0 && <Confirm />}
         </div>
       </div>
     </div>
   );
 }
 
-function IdentityStep({ authUser, openProfile, onContinue }) {
+function IdentityStep({ authUser, openProfile, onContinue, totalSections }) {
   return (
     <>
-      <div className="section-label">SECTION 0 OF {TOTAL_SECTIONS} · VERIFY IDENTITY</div>
+      <div className="section-label">SECTION 0 OF {totalSections} · VERIFY IDENTITY</div>
       {authUser ? (
         <>
           <div className="identity-card">
@@ -366,8 +381,8 @@ function IdentityStep({ authUser, openProfile, onContinue }) {
   );
 }
 
-function QuestionSection({ section, setSection, answers, setAnswers, onSubmit }) {
-  const dots = Array.from({ length: TOTAL_SECTIONS }, (_, i) => {
+function QuestionSection({ section, totalSections, questions, setSection, answers, setAnswers, onSubmit }) {
+  const dots = Array.from({ length: totalSections }, (_, i) => {
     const idx = i + 1;
     let cls = "step-dot";
     if (idx < section) cls += " done";
@@ -375,37 +390,31 @@ function QuestionSection({ section, setSection, answers, setAnswers, onSubmit })
     return <div key={idx} className={cls}></div>;
   });
 
-  const qIds = SECTION_QUESTIONS[section - 1];
-
   function next() {
-    const missing = qIds.filter((id) => !(answers[id] || "").trim());
+    const missing = questions.filter((q) => !(answers[q.id] || "").trim());
     if (missing.length) {
       alert("Please answer every question in this section before continuing.");
       return;
     }
-    if (section === TOTAL_SECTIONS) {
-      onSubmit();
-    } else {
-      setSection(section + 1);
-    }
+    if (section === totalSections) onSubmit();
+    else setSection(section + 1);
   }
 
   return (
     <>
       <div className="section-progress">{dots}</div>
-      <div className="section-label">SECTION {section} OF {TOTAL_SECTIONS}</div>
-      {qIds.map((id) => {
-        const q = QUESTIONS.find((x) => x.id === id);
-        const val = answers[id] || "";
+      <div className="section-label">SECTION {section} OF {totalSections}</div>
+      {questions.map((q) => {
+        const val = answers[q.id] || "";
         const sc = sentenceCount(val);
         return (
-          <div className="field" key={id}>
+          <div className="field" key={q.id}>
             <label>{q.label} <span className="req">*</span></label>
             <div className="hint">A minimum of 4 sentences is expected. Single-sentence answers will not be accepted.</div>
             <textarea
               placeholder="Your answer..."
               value={val}
-              onChange={(e) => setAnswers({ ...answers, [id]: e.target.value })}
+              onChange={(e) => setAnswers({ ...answers, [q.id]: e.target.value })}
             />
             <div className="count">{sc} sentence{sc === 1 ? "" : "s"} detected</div>
           </div>
@@ -414,7 +423,7 @@ function QuestionSection({ section, setSection, answers, setAnswers, onSubmit })
       <div className="form-nav">
         <button className="btn btn-ghost" onClick={() => setSection(Math.max(0, section - 1))}>&larr; Previous</button>
         <button className="btn btn-primary" onClick={next}>
-          {section === TOTAL_SECTIONS ? "Submit application" : "Next"} &rarr;
+          {section === totalSections ? "Submit application" : "Next"} &rarr;
         </button>
       </div>
     </>
@@ -480,18 +489,8 @@ function ProfilePanel({
       <div className="panel-head"><h3>Sign in to Migros Corporation</h3></div>
       <div className="panel-body">
         <div className="tabs">
-          <button
-            className={"tab-btn" + (authTab === "login" ? " active" : "")}
-            onClick={() => { setAuthTab("login"); resetAuthFlow(); }}
-          >
-            Log in
-          </button>
-          <button
-            className={"tab-btn" + (authTab === "register" ? " active" : "")}
-            onClick={() => { setAuthTab("register"); resetAuthFlow(); }}
-          >
-            Create account
-          </button>
+          <button className={"tab-btn" + (authTab === "login" ? " active" : "")} onClick={() => { setAuthTab("login"); resetAuthFlow(); }}>Log in</button>
+          <button className={"tab-btn" + (authTab === "register" ? " active" : "")} onClick={() => { setAuthTab("register"); resetAuthFlow(); }}>Create account</button>
         </div>
 
         {authError && <div className="auth-error">{authError}</div>}
@@ -500,64 +499,387 @@ function ProfilePanel({
           <form onSubmit={handleLogin}>
             <div className="field-sm">
               <label>Roblox username</label>
-              <input
-                type="text"
-                required
-                value={loginForm.username}
-                onChange={(e) => setLoginForm({ ...loginForm, username: e.target.value })}
-              />
+              <input type="text" required value={loginForm.username} onChange={(e) => setLoginForm({ ...loginForm, username: e.target.value })} />
             </div>
             <div className="field-sm">
               <label>Password</label>
-              <input
-                type="password"
-                required
-                value={loginForm.password}
-                onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })}
-              />
+              <input type="password" required value={loginForm.password} onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })} />
             </div>
-            <button className="btn btn-primary btn-block" disabled={authBusy}>
-              {authBusy ? "Signing in..." : "Log in"}
-            </button>
+            <button className="btn btn-primary btn-block" disabled={authBusy}>{authBusy ? "Signing in..." : "Log in"}</button>
           </form>
         ) : registerStep === 1 ? (
           <form onSubmit={handleRegisterStart}>
             <p className="auth-hint">We'll look up this Roblox account and ask you to confirm ownership before you set a password.</p>
             <div className="field-sm">
               <label>Roblox username</label>
-              <input
-                type="text"
-                required
-                value={registerUsername}
-                onChange={(e) => setRegisterUsername(e.target.value)}
-              />
+              <input type="text" required value={registerUsername} onChange={(e) => setRegisterUsername(e.target.value)} />
             </div>
-            <button className="btn btn-primary btn-block" disabled={authBusy}>
-              {authBusy ? "Looking up..." : "Continue"}
-            </button>
+            <button className="btn btn-primary btn-block" disabled={authBusy}>{authBusy ? "Looking up..." : "Continue"}</button>
           </form>
         ) : (
           <form onSubmit={handleRegisterComplete}>
             <p className="auth-hint">
-              Paste this code anywhere in your Roblox profile "About" / bio, save it on Roblox, then set your password below and submit. We'll check your bio at that moment.
+              Paste this code anywhere in your Roblox profile "About" / bio, save it on Roblox, then set your password below and submit.
             </p>
             <div className="code-box">{registerData?.code}</div>
             <div className="field-sm">
               <label>Choose a password (min. 8 characters)</label>
-              <input
-                type="password"
-                required
-                minLength={8}
-                value={registerPassword}
-                onChange={(e) => setRegisterPassword(e.target.value)}
-              />
+              <input type="password" required minLength={8} value={registerPassword} onChange={(e) => setRegisterPassword(e.target.value)} />
             </div>
-            <button className="btn btn-primary btn-block" disabled={authBusy}>
-              {authBusy ? "Verifying..." : "Verify bio & create account"}
-            </button>
+            <button className="btn btn-primary btn-block" disabled={authBusy}>{authBusy ? "Verifying..." : "Verify bio & create account"}</button>
           </form>
         )}
       </div>
+    </div>
+  );
+}
+
+/* =========================== STAFF PANEL =========================== */
+
+function StaffPanel({ staff, onBack, onPostingsChanged }) {
+  const canManage = staff.level === "manager" || staff.level === "admin";
+  const canAdmin = staff.level === "admin";
+  const [tab, setTab] = useState("applications");
+
+  return (
+    <div className="staff-wrap">
+      <button className="back-link" onClick={onBack}>&larr; Back to careers</button>
+      <div className="staff-head">
+        <h1 className="role-title">Staff panel</h1>
+        <span className={"level-badge " + staff.level}>{LEVEL_LABEL[staff.level]}</span>
+      </div>
+
+      <div className="staff-tabs">
+        <button className={"staff-tab" + (tab === "applications" ? " active" : "")} onClick={() => setTab("applications")}>Solicitudes</button>
+        {canManage && <button className={"staff-tab" + (tab === "postings" ? " active" : "")} onClick={() => setTab("postings")}>Puestos</button>}
+        {canAdmin && <button className={"staff-tab" + (tab === "whitelist" ? " active" : "")} onClick={() => setTab("whitelist")}>Whitelist</button>}
+        <button className={"staff-tab" + (tab === "logs" ? " active" : "")} onClick={() => setTab("logs")}>Logs</button>
+      </div>
+
+      {tab === "applications" && <ApplicationsTab canManage={canManage} />}
+      {tab === "postings" && canManage && <PostingsTab onPostingsChanged={onPostingsChanged} />}
+      {tab === "whitelist" && canAdmin && <WhitelistTab />}
+      {tab === "logs" && <LogsTab />}
+    </div>
+  );
+}
+
+function ApplicationsTab() {
+  const [apps, setApps] = useState(null);
+  const [busyId, setBusyId] = useState(null);
+  const [openId, setOpenId] = useState(null);
+
+  useEffect(() => { load(); }, []);
+
+  async function load() {
+    const res = await fetch("/api/staff/applications");
+    const data = await res.json();
+    setApps(data.applications || []);
+  }
+
+  async function setStatus(id, status) {
+    setBusyId(id);
+    try {
+      await fetch(`/api/staff/applications/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status }),
+      });
+      await load();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  if (apps === null) return <p className="auth-hint">Cargando...</p>;
+  if (apps.length === 0) return <p className="auth-hint">Todavía no hay solicitudes.</p>;
+
+  return (
+    <div className="staff-table-wrap">
+      <table className="staff-table">
+        <thead>
+          <tr><th>Puesto</th><th>Aplicante</th><th>Estado</th><th>Enviado</th><th></th></tr>
+        </thead>
+        <tbody>
+          {apps.map((a) => (
+            <Fragment key={a.id}>
+              <tr>
+                <td>{a.job_slug}</td>
+                <td>@{a.users?.roblox_username || "?"}</td>
+                <td><span className={"status-chip " + a.status}>{a.status}</span></td>
+                <td>{new Date(a.submitted_at).toLocaleString()}</td>
+                <td>
+                  <button className="btn btn-ghost btn-sm" onClick={() => setOpenId(openId === a.id ? null : a.id)}>
+                    {openId === a.id ? "Ocultar" : "Ver"}
+                  </button>
+                </td>
+              </tr>
+              {openId === a.id && (
+                <tr>
+                  <td colSpan={5}>
+                    <div className="answers-box">
+                      {Object.entries(a.answers || {}).map(([qid, val]) => (
+                        <div key={qid} className="answer-item">
+                          <div className="answer-q">{qid}</div>
+                          <div className="answer-v">{val}</div>
+                        </div>
+                      ))}
+                      <div className="staff-actions">
+                        <button className="btn btn-primary btn-sm" disabled={busyId === a.id} onClick={() => setStatus(a.id, "accepted")}>Aceptar</button>
+                        <button className="btn btn-ghost btn-sm" disabled={busyId === a.id} onClick={() => setStatus(a.id, "rejected")}>Rechazar</button>
+                        <button className="btn btn-ghost btn-sm" disabled={busyId === a.id} onClick={() => setStatus(a.id, "pending")}>Marcar pendiente</button>
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              )}
+            </Fragment>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function PostingsTab({ onPostingsChanged }) {
+  const [postings, setPostings] = useState(null);
+  const [showForm, setShowForm] = useState(false);
+  const [scheduleFor, setScheduleFor] = useState({}); // slug -> datetime string
+
+  useEffect(() => { load(); }, []);
+
+  async function load() {
+    const res = await fetch("/api/staff/postings");
+    const data = await res.json();
+    setPostings(data.postings || []);
+  }
+
+  async function act(slug, action, scheduledOpenAt) {
+    await fetch(`/api/staff/postings/${slug}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, scheduledOpenAt }),
+    });
+    await load();
+    onPostingsChanged?.();
+  }
+
+  async function handleCreate(payload) {
+    await fetch("/api/staff/postings", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    setShowForm(false);
+    await load();
+    onPostingsChanged?.();
+  }
+
+  if (postings === null) return <p className="auth-hint">Cargando...</p>;
+
+  return (
+    <div>
+      <div className="staff-actions" style={{ marginBottom: 16 }}>
+        <button className="btn btn-amber btn-sm" onClick={() => setShowForm((v) => !v)}>
+          {showForm ? "Cancelar" : "+ Nuevo puesto"}
+        </button>
+      </div>
+
+      {showForm && <NewPostingForm onCreate={handleCreate} />}
+
+      <div className="staff-table-wrap">
+        <table className="staff-table">
+          <thead>
+            <tr><th>Título</th><th>Slug</th><th>Estado</th><th>Programado para</th><th></th></tr>
+          </thead>
+          <tbody>
+            {postings.map((p) => (
+              <tr key={p.slug}>
+                <td>{p.title}</td>
+                <td className="mono">{p.slug}</td>
+                <td><span className={"status-chip " + p.status}>{p.status}</span></td>
+                <td>{p.scheduled_open_at ? new Date(p.scheduled_open_at).toLocaleString() : "—"}</td>
+                <td>
+                  <div className="staff-actions">
+                    {p.status !== "open" && (
+                      <button className="btn btn-primary btn-sm" onClick={() => act(p.slug, "open")}>Abrir</button>
+                    )}
+                    {p.status !== "closed" && (
+                      <button className="btn btn-ghost btn-sm" onClick={() => act(p.slug, "close")}>Cerrar</button>
+                    )}
+                    <input
+                      type="datetime-local"
+                      className="mini-datetime"
+                      value={scheduleFor[p.slug] || ""}
+                      onChange={(e) => setScheduleFor({ ...scheduleFor, [p.slug]: e.target.value })}
+                    />
+                    <button
+                      className="btn btn-ghost btn-sm"
+                      disabled={!scheduleFor[p.slug]}
+                      onClick={() => act(p.slug, "schedule", new Date(scheduleFor[p.slug]).toISOString())}
+                    >
+                      Programar
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function NewPostingForm({ onCreate }) {
+  const [form, setForm] = useState({
+    title: "", dept: "", location: "Migros Corporation Stores", pay: "Not Paid", jobType: "Full time",
+    about: "", signoff: "", activity: "",
+    responsibilitiesText: "", requirementsText: "", questionsText: "",
+    status: "draft",
+  });
+
+  function submit(e) {
+    e.preventDefault();
+    const responsibilities = form.responsibilitiesText.split("\n").map((s) => s.trim()).filter(Boolean);
+    const requirements = form.requirementsText.split("\n").map((s) => s.trim()).filter(Boolean);
+    const questions = form.questionsText.split("\n").map((s) => s.trim()).filter(Boolean)
+      .map((label, i) => ({ id: "q" + (i + 1), label }));
+
+    onCreate({
+      title: form.title, dept: form.dept, location: form.location, pay: form.pay, jobType: form.jobType,
+      about: form.about, signoff: form.signoff, activity: form.activity,
+      responsibilities, requirements, questions, status: form.status,
+    });
+  }
+
+  return (
+    <form className="posting-form" onSubmit={submit}>
+      <div className="posting-grid">
+        <div className="field-sm"><label>Título</label><input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required /></div>
+        <div className="field-sm"><label>Departamento</label><input value={form.dept} onChange={(e) => setForm({ ...form, dept: e.target.value })} /></div>
+        <div className="field-sm"><label>Ubicación</label><input value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} /></div>
+        <div className="field-sm"><label>Pago</label><input value={form.pay} onChange={(e) => setForm({ ...form, pay: e.target.value })} /></div>
+        <div className="field-sm"><label>Tipo</label><input value={form.jobType} onChange={(e) => setForm({ ...form, jobType: e.target.value })} /></div>
+        <div className="field-sm">
+          <label>Estado inicial</label>
+          <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
+            <option value="draft">Borrador</option>
+            <option value="open">Abrir ahora</option>
+          </select>
+        </div>
+      </div>
+      <div className="field-sm"><label>Sobre el puesto</label><textarea value={form.about} onChange={(e) => setForm({ ...form, about: e.target.value })} /></div>
+      <div className="field-sm"><label>Firma (una línea por director)</label><textarea value={form.signoff} onChange={(e) => setForm({ ...form, signoff: e.target.value })} /></div>
+      <div className="field-sm"><label>Requisitos de actividad</label><input value={form.activity} onChange={(e) => setForm({ ...form, activity: e.target.value })} /></div>
+      <div className="field-sm"><label>Responsabilidades (una por línea)</label><textarea value={form.responsibilitiesText} onChange={(e) => setForm({ ...form, responsibilitiesText: e.target.value })} /></div>
+      <div className="field-sm"><label>Requisitos (uno por línea)</label><textarea value={form.requirementsText} onChange={(e) => setForm({ ...form, requirementsText: e.target.value })} /></div>
+      <div className="field-sm"><label>Preguntas del formulario (una por línea)</label><textarea value={form.questionsText} onChange={(e) => setForm({ ...form, questionsText: e.target.value })} /></div>
+      <button className="btn btn-primary">Crear puesto</button>
+    </form>
+  );
+}
+
+function WhitelistTab() {
+  const [entries, setEntries] = useState(null);
+  const [form, setForm] = useState({ matchType: "role", matchValue: "", permissionLevel: "reviewer" });
+
+  useEffect(() => { load(); }, []);
+
+  async function load() {
+    const res = await fetch("/api/staff/whitelist");
+    const data = await res.json();
+    setEntries(data.whitelist || []);
+  }
+
+  async function add(e) {
+    e.preventDefault();
+    await fetch("/api/staff/whitelist", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(form),
+    });
+    setForm({ ...form, matchValue: "" });
+    await load();
+  }
+
+  async function remove(id) {
+    await fetch(`/api/staff/whitelist/${id}`, { method: "DELETE" });
+    await load();
+  }
+
+  if (entries === null) return <p className="auth-hint">Cargando...</p>;
+
+  return (
+    <div>
+      <form className="posting-grid" onSubmit={add} style={{ marginBottom: 20 }}>
+        <div className="field-sm">
+          <label>Tipo</label>
+          <select value={form.matchType} onChange={(e) => setForm({ ...form, matchType: e.target.value })}>
+            <option value="role">Rol del grupo</option>
+            <option value="username">Username</option>
+          </select>
+        </div>
+        <div className="field-sm">
+          <label>{form.matchType === "role" ? "Nombre exacto del rol" : "Username de Roblox"}</label>
+          <input value={form.matchValue} onChange={(e) => setForm({ ...form, matchValue: e.target.value })} required />
+        </div>
+        <div className="field-sm">
+          <label>Nivel</label>
+          <select value={form.permissionLevel} onChange={(e) => setForm({ ...form, permissionLevel: e.target.value })}>
+            <option value="reviewer">Revisor</option>
+            <option value="manager">Gestor de puestos</option>
+            <option value="admin">Admin total</option>
+          </select>
+        </div>
+        <button className="btn btn-primary" style={{ alignSelf: "end" }}>Agregar</button>
+      </form>
+
+      <div className="staff-table-wrap">
+        <table className="staff-table">
+          <thead><tr><th>Tipo</th><th>Valor</th><th>Nivel</th><th></th></tr></thead>
+          <tbody>
+            {entries.map((e) => (
+              <tr key={e.id}>
+                <td>{e.match_type === "role" ? "Rol" : "Username"}</td>
+                <td>{e.match_value}</td>
+                <td><span className={"level-badge " + e.permission_level}>{LEVEL_LABEL[e.permission_level]}</span></td>
+                <td><button className="btn btn-ghost btn-sm" onClick={() => remove(e.id)}>Quitar</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function LogsTab() {
+  const [logs, setLogs] = useState(null);
+
+  useEffect(() => {
+    fetch("/api/staff/logs").then((r) => r.json()).then((d) => setLogs(d.logs || []));
+  }, []);
+
+  if (logs === null) return <p className="auth-hint">Cargando...</p>;
+  if (logs.length === 0) return <p className="auth-hint">Todavía no hay actividad registrada.</p>;
+
+  return (
+    <div className="staff-table-wrap">
+      <table className="staff-table">
+        <thead><tr><th>Cuándo</th><th>Quién</th><th>Acción</th><th>Objetivo</th><th>Detalles</th></tr></thead>
+        <tbody>
+          {logs.map((l) => (
+            <tr key={l.id}>
+              <td>{new Date(l.created_at).toLocaleString()}</td>
+              <td>{l.actor_username ? "@" + l.actor_username : "—"}</td>
+              <td className="mono">{l.action}</td>
+              <td>{l.target || "—"}</td>
+              <td className="mono">{l.details ? JSON.stringify(l.details) : ""}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
