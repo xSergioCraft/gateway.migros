@@ -15,7 +15,7 @@ const JOB = {
   about:
     "Migros Corporation is hiring new members for the Public Affairs department. We're looking for responsible, level-headed people who care about the community and can handle sensitive cases with discretion. Successful applicants join the Corporate Team as Intern Corporate. Every application is reviewed in full before results are posted in #careers. Please don't DM staff with questions — open a ticket in our communications server instead.",
   signoff:
-    "— Sergito934, Head Of Public Affairs · xSergio@migros.net\n",
+    "— Sergito934, Head Of Public Affairs",
   activity: "180 minutes and 1 (one) shift session per week.",
   responsibilities: [
     "Handle enquiries from staff and customers",
@@ -37,16 +37,16 @@ const JOB = {
 };
 
 const QUESTIONS = [
-  { id: "q1", label: "Why would you like to apply for this position?" },
-  { id: "q2", label: "What is your previous experience within Roblox groups?" },
-  { id: "q3", label: "What skills do you have which will help you in this position at Migros Corporation?" },
-  { id: "q4", label: "What makes us choose you, over other applicants?" },
-  { id: "q5", label: "How can you benefit Migros Corporation?" },
-  { id: "q6", label: "Give us an example of a time you have shown teamworking skills." },
-  { id: "q7", label: "Give us an example of a time you had a disagreement and how you overcame it, and what you learnt from it." },
+  { id: "q1", label: "What is your Roblox Username?" },
+  { id: "q2", label: "What is your Discord Username?" },
+  { id: "q3", label: "What age group are you in?" },
+  { id: "q4", label: "Why would you like to join the Public Affairs team at Migros Corporation?" },
+  { id: "q5", label: "Why should we pick you, over other applicants?" },
+  { id: "q6", label: "What would you bring to the Public Affairs team?" },
+  { id: "t2", label: "Give us an example of a time you had a disagreement and how you overcame it, and what you learnt from it." },
 ];
 
-const SECTION_QUESTIONS = [["q1", "q2"], ["q3", "q4"], ["q5"], ["q6", "q7"]];
+const SECTION_QUESTIONS = [["q1", "q2", "q3"], ["q4","q5", "q6"]];
 const TOTAL_SECTIONS = SECTION_QUESTIONS.length;
 
 function sentenceCount(txt) {
