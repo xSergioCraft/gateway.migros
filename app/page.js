@@ -854,11 +854,11 @@ function WhitelistTab() {
           </select>
         </div>
         <div className="field-sm">
-          <label>{form.matchType === "role" ? "Nombre exacto del rol" : "Username de Roblox"}</label>
+          <label>{form.matchType === "role" ? "Exact role name" : "Roblox Username"}</label>
           <input value={form.matchValue} onChange={(e) => setForm({ ...form, matchValue: e.target.value })} required />
         </div>
         <div className="field-sm">
-          <label>Nivel</label>
+          <label>Level</label>
           <select value={form.permissionLevel} onChange={(e) => setForm({ ...form, permissionLevel: e.target.value })}>
             <option value="reviewer">Reviewer</option>
             <option value="manager">Manager</option>
@@ -877,7 +877,7 @@ function WhitelistTab() {
                 <td>{e.match_type === "role" ? "Rol" : "Username"}</td>
                 <td>{e.match_value}</td>
                 <td><span className={"level-badge " + e.permission_level}>{LEVEL_LABEL[e.permission_level]}</span></td>
-                <td><button className="btn btn-ghost btn-sm" onClick={() => remove(e.id)}>Quitar</button></td>
+                <td><button className="btn btn-ghost btn-sm" onClick={() => remove(e.id)}>Remove</button></td>
               </tr>
             ))}
           </tbody>
