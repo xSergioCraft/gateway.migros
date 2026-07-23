@@ -58,5 +58,16 @@ export async function GET(req) {
     };
   });
 
-  return NextResponse.json({ sessions: sessionsOut, generatedAt: new Date().toISOString() });
+  // BotGhost (and other no-code tools) handle plain object dot-notation
+  // ({response.session1.title}) far more reliably than array indexing. So we
+  // also expose the first 5 sessions as separate top-level fields.
+  const flat = {};
+  for (let i = 0; i < 5; i++) {
+    flat[`session${i + 1}`] = sessionsOut[i] || {
+      title: "—", host: "—", coHosts: "", startsAt: "", durationMinutes: 0,
+      capacityText: "", status: "none", minutesUntilStart: 0,
+    };
+  }
+
+  return NextResponse.json({ sessions: sessionsOut, ...flat, generatedAt: new Date().toISOString() });
 }
