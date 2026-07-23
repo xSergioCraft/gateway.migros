@@ -18,3 +18,168 @@ application status tracking.
 5. Once logged in, the profile icon shows their live Roblox avatar, username, ID,
    and current group role (fetched fresh from Roblox each time), plus the status
    of any applications they've submitted (pending / accepted / rejected).
+
+Passwords are never stored in plain text, and the Supabase service role key is
+only ever used inside server-side API routes — never sent to the browser.
+
+## 1. Set up Supabase (free)
+
+1. Go to [supabase.com](https://supabase.com) → New project (free tier).
+2. Once it's created, open **SQL Editor** → paste the contents of `schema.sql`
+   from this project → **Run**.
+3. Go to **Project Settings → API** and copy:
+   - `Project URL` → this is `SUPABASE_URL`
+   - `service_role` secret key → this is `SUPABASE_SERVICE_ROLE_KEY`
+     (⚠️ not the `anon` key — the service role key, and never expose it publicly)
+
+## 2. Get your Roblox group ID
+
+Open your group's page on Roblox, the URL looks like
+`https://www.roblox.com/groups/XXXXXXXX/your-group-name` — the number is your
+`ROBLOX_GROUP_ID`.
+
+## 3. Environment variables
+
+Copy `.env.example` to `.env.local` for local testing, and set the same four
+variables in **Vercel → Project Settings → Environment Variables**:
+
+- `SUPABASE_URL`
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `JWT_SECRET` — any long random string (e.g. `openssl rand -hex 32`)
+- `ROBLOX_GROUP_ID`
+
+## 4. Deploy to Vercel
+
+Push this project to a GitHub repo, then in Vercel:
+
+- **Application Preset**: choose **Next.js** (Vercel should auto-detect it once
+  `package.json` and the `app/` folder are in the repo — this is different from
+  the "Other" preset you used for the plain HTML version).
+- **Root Directory**: `./` if this project is at the repo root.
+- Add the environment variables above.
+- **Deploy**.
+
+## 5. Local development (optional)
+
+```bash
+npm install
+npm run dev
+```
+
+Then open http://localhost:3000.
+
+## 6. Staff panel (roles, postings, whitelist, logs)
+
+There's a full staff dashboard built in, gated by a whitelist — no code changes
+needed to manage it day-to-day.
+
+### 6.1 Run the second migration
+
+In Supabase → **SQL Editor** → new query → paste the contents of
+`schema_staff.sql` → **before running it**, edit the last line to put your own
+real Roblox username in place of `YOUR_ROBLOX_USERNAME`, then **Run**.
+
+This creates the `job_postings`, `staff_whitelist`, and `audit_log` tables, moves
+the "Public Affairs" posting that used to be hardcoded into the database, and
+gives you `admin` access from the start so you're never locked out.
+
+### 6.2 How access works
+
+Access is checked two ways, combined:
+
+- **By Roblox group role** — e.g. add an entry for the role `Corporate` and
+  everyone currently holding that rank in your group gets access. Role is
+  checked live against Roblox each time, so promotions/demotions apply instantly.
+- **By specific username** — an exception list, useful for people who need
+  access without necessarily holding a qualifying rank.
+
+If someone matches more than one entry, they get the **highest** level they
+qualify for.
+
+### 6.3 Permission levels
+
+| Level | Can do |
+|---|---|
+| **Reviewer** | View and decide on submitted applications (accept/reject/pending). View the activity log. |
+| **Postings manager** | Everything Reviewer can, plus create, open, close, schedule, and edit job postings. |
+| **Admin** | Everything above, plus manage the whitelist itself (add/remove roles or usernames and their level). |
+
+### 6.4 Using it
+
+Once your account is on the whitelist, log in on the site — a **"Staff panel"**
+button appears next to your profile icon. From there:
+
+- **Solicitudes** — see every submitted application across all postings, expand
+  to read answers, and change its status.
+- **Puestos** (Postings manager+) — create a new posting, or open / close / schedule
+  (pick a date & time) an existing one.
+- **Whitelist** (Admin only) — add or remove who has staff access and at what level.
+- **Logs** — a combined activity feed of every posting change and every
+  application status change, with who did it and when.
+
+## 7. Schedule Board (Trainings, Shifts, Events, Promotional Shifts) — synced with Discord & Roblox
+
+### 7.1 Run the third migration
+
+Same drill as before: Supabase → **SQL Editor** → paste `schema_sessions.sql` → **Run**.
+This creates `sessions` and `session_rsvps`.
+
+### 7.2 Set the shared secret
+
+In **Vercel → Environment Variables**, add:
+
+- `EXTERNAL_API_KEY` — any long random string (e.g. `openssl rand -hex 32`).
+
+This key is what Discord and Roblox will send to prove they're allowed to read
+the schedule — nobody else can hit `/api/external/sessions` without it.
+
+### 7.3 On the website
+
+- Everyone gets a **"Schedule"** button in the top bar → shows all upcoming/live
+  sessions, who's hosting, and an **RSVP** button (with a live spots counter if
+  the session has a capacity limit).
+- Staff with **Postings manager** level or higher get a **"Sesiones"** tab in
+  the Staff panel to create, cancel, and see who RSVP'd to each one.
+
+### 7.4 On Discord (BotGhost)
+
+BotGhost can poll the same data and keep one message updated, like the "Shifts
+Board" bot you showed me. Rough setup inside BotGhost's command/event builder:
+
+1. Create a **Custom Event** (or a scheduled/recurring trigger, depending on
+   your BotGhost plan) that runs every so often (e.g. every 5 minutes).
+2. Add a **"Send an API Request"** action:
+   - Method: `GET`
+   - URL: `https://YOUR-SITE.vercel.app/api/external/sessions?key=YOUR_EXTERNAL_API_KEY`
+   - This gives you a variable (usually named after the action) containing the
+     JSON response — it has a `sessions` array, each with `title`, `host`,
+     `coHosts`, `startsAt`, `durationMinutes`, `capacityText`, `status`.
+3. Add a **"Send or Edit a Message"** action, set to *edit* the same message
+   each time (pick "edit an existing message" and reference the first run's
+   message ID) — build the embed text using those variables, looping if
+   BotGhost's builder supports it, or just showing the first few sessions.
+
+I can't configure BotGhost directly (it's a separate platform), but if you get
+stuck on a specific block, paste a screenshot of that screen and I'll walk you
+through it.
+
+### 7.5 In Roblox
+
+1. `roblox_schedule_board.lua` (in this project) has the full script + setup
+   steps in its comments — copy it into a `Script` in `ServerScriptService`.
+2. In **Game Settings → Security**, turn on **"Allow HTTP Requests"**.
+3. Replace the placeholder URL and key at the top of the script with your real
+   values.
+4. It builds a simple scrolling list by default. If you're using a purchased
+   "Physical Boards" asset instead, see the note at the bottom of that script
+   — tell me which asset it is and I can adapt it to that asset's own API.
+
+## Notes / things you may want to add later
+
+- There's no "forgot password" flow yet.
+- There's no rate limiting on login/register — fine for a small community, but
+  worth adding (e.g. via Vercel's built-in Firewall rules) if it grows.
+- Only one application per person per job slug is stored (re-submitting updates
+  the same row and resets it to "pending").
+
+
