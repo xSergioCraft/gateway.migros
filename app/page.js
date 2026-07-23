@@ -631,7 +631,7 @@ function ApplicationsTab() {
     <div className="staff-table-wrap">
       <table className="staff-table">
         <thead>
-          <tr><th>Puesto</th><th>Aplicante</th><th>Estado</th><th>Enviado</th><th></th></tr>
+          <tr><th>Position</th><th>Applicant</th><th>Status</th><th>Sent</th><th></th></tr>
         </thead>
         <tbody>
           {apps.map((a) => (
@@ -658,9 +658,9 @@ function ApplicationsTab() {
                         </div>
                       ))}
                       <div className="staff-actions">
-                        <button className="btn btn-primary btn-sm" disabled={busyId === a.id} onClick={() => setStatus(a.id, "accepted")}>Aceptar</button>
-                        <button className="btn btn-ghost btn-sm" disabled={busyId === a.id} onClick={() => setStatus(a.id, "rejected")}>Rechazar</button>
-                        <button className="btn btn-ghost btn-sm" disabled={busyId === a.id} onClick={() => setStatus(a.id, "pending")}>Marcar pendiente</button>
+                        <button className="btn btn-primary btn-sm" disabled={busyId === a.id} onClick={() => setStatus(a.id, "accepted")}>Accept</button>
+                        <button className="btn btn-ghost btn-sm" disabled={busyId === a.id} onClick={() => setStatus(a.id, "rejected")}>Reject</button>
+                        <button className="btn btn-ghost btn-sm" disabled={busyId === a.id} onClick={() => setStatus(a.id, "pending")}>Mark Pending</button>
                       </div>
                     </div>
                   </td>
@@ -708,7 +708,7 @@ function PostingsTab({ onPostingsChanged }) {
     onPostingsChanged?.();
   }
 
-  if (postings === null) return <p className="auth-hint">Cargando...</p>;
+  if (postings === null) return <p className="auth-hint">Loading...</p>;
 
   return (
     <div>
@@ -723,7 +723,7 @@ function PostingsTab({ onPostingsChanged }) {
       <div className="staff-table-wrap">
         <table className="staff-table">
           <thead>
-            <tr><th>Título</th><th>Slug</th><th>Estado</th><th>Programado para</th><th></th></tr>
+            <tr><th>Title</th><th>Form</th><th>Status</th><th>Scheduled to</th><th></th></tr>
           </thead>
           <tbody>
             {postings.map((p) => (
@@ -735,10 +735,10 @@ function PostingsTab({ onPostingsChanged }) {
                 <td>
                   <div className="staff-actions">
                     {p.status !== "open" && (
-                      <button className="btn btn-primary btn-sm" onClick={() => act(p.slug, "open")}>Abrir</button>
+                      <button className="btn btn-primary btn-sm" onClick={() => act(p.slug, "open")}>Open</button>
                     )}
                     {p.status !== "closed" && (
-                      <button className="btn btn-ghost btn-sm" onClick={() => act(p.slug, "close")}>Cerrar</button>
+                      <button className="btn btn-ghost btn-sm" onClick={() => act(p.slug, "close")}>Close</button>
                     )}
                     <input
                       type="datetime-local"
@@ -789,26 +789,26 @@ function NewPostingForm({ onCreate }) {
   return (
     <form className="posting-form" onSubmit={submit}>
       <div className="posting-grid">
-        <div className="field-sm"><label>Título</label><input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required /></div>
-        <div className="field-sm"><label>Departamento</label><input value={form.dept} onChange={(e) => setForm({ ...form, dept: e.target.value })} /></div>
-        <div className="field-sm"><label>Ubicación</label><input value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} /></div>
-        <div className="field-sm"><label>Pago</label><input value={form.pay} onChange={(e) => setForm({ ...form, pay: e.target.value })} /></div>
-        <div className="field-sm"><label>Tipo</label><input value={form.jobType} onChange={(e) => setForm({ ...form, jobType: e.target.value })} /></div>
+        <div className="field-sm"><label>Title</label><input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required /></div>
+        <div className="field-sm"><label>Departament</label><input value={form.dept} onChange={(e) => setForm({ ...form, dept: e.target.value })} /></div>
+        <div className="field-sm"><label>Location</label><input value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} /></div>
+        <div className="field-sm"><label>Payment</label><input value={form.pay} onChange={(e) => setForm({ ...form, pay: e.target.value })} /></div>
+        <div className="field-sm"><label>Type</label><input value={form.jobType} onChange={(e) => setForm({ ...form, jobType: e.target.value })} /></div>
         <div className="field-sm">
-          <label>Estado inicial</label>
+          <label>Initial Status</label>
           <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
-            <option value="draft">Borrador</option>
-            <option value="open">Abrir ahora</option>
+            <option value="draft">Draft</option>
+            <option value="open">Open Now</option>
           </select>
         </div>
       </div>
-      <div className="field-sm"><label>Sobre el puesto</label><textarea value={form.about} onChange={(e) => setForm({ ...form, about: e.target.value })} /></div>
-      <div className="field-sm"><label>Firma (una línea por director)</label><textarea value={form.signoff} onChange={(e) => setForm({ ...form, signoff: e.target.value })} /></div>
-      <div className="field-sm"><label>Requisitos de actividad</label><input value={form.activity} onChange={(e) => setForm({ ...form, activity: e.target.value })} /></div>
-      <div className="field-sm"><label>Responsabilidades (una por línea)</label><textarea value={form.responsibilitiesText} onChange={(e) => setForm({ ...form, responsibilitiesText: e.target.value })} /></div>
-      <div className="field-sm"><label>Requisitos (uno por línea)</label><textarea value={form.requirementsText} onChange={(e) => setForm({ ...form, requirementsText: e.target.value })} /></div>
-      <div className="field-sm"><label>Preguntas del formulario (una por línea)</label><textarea value={form.questionsText} onChange={(e) => setForm({ ...form, questionsText: e.target.value })} /></div>
-      <button className="btn btn-primary">Crear puesto</button>
+      <div className="field-sm"><label>About the position</label><textarea value={form.about} onChange={(e) => setForm({ ...form, about: e.target.value })} /></div>
+      <div className="field-sm"><label>SignOff (one line per signoff)</label><textarea value={form.signoff} onChange={(e) => setForm({ ...form, signoff: e.target.value })} /></div>
+      <div className="field-sm"><label>Activity Requirements</label><input value={form.activity} onChange={(e) => setForm({ ...form, activity: e.target.value })} /></div>
+      <div className="field-sm"><label>Responsibilities (one per line)</label><textarea value={form.responsibilitiesText} onChange={(e) => setForm({ ...form, responsibilitiesText: e.target.value })} /></div>
+      <div className="field-sm"><label>Requirements (one per line)</label><textarea value={form.requirementsText} onChange={(e) => setForm({ ...form, requirementsText: e.target.value })} /></div>
+      <div className="field-sm"><label>Form questions (one per line)</label><textarea value={form.questionsText} onChange={(e) => setForm({ ...form, questionsText: e.target.value })} /></div>
+      <button className="btn btn-primary">Create Position</button>
     </form>
   );
 }
@@ -841,7 +841,7 @@ function WhitelistTab() {
     await load();
   }
 
-  if (entries === null) return <p className="auth-hint">Cargando...</p>;
+  if (entries === null) return <p className="auth-hint">Loading...</p>;
 
   return (
     <div>
@@ -849,7 +849,7 @@ function WhitelistTab() {
         <div className="field-sm">
           <label>Tipo</label>
           <select value={form.matchType} onChange={(e) => setForm({ ...form, matchType: e.target.value })}>
-            <option value="role">Rol del grupo</option>
+            <option value="role">Group Role</option>
             <option value="username">Username</option>
           </select>
         </div>
@@ -860,17 +860,17 @@ function WhitelistTab() {
         <div className="field-sm">
           <label>Nivel</label>
           <select value={form.permissionLevel} onChange={(e) => setForm({ ...form, permissionLevel: e.target.value })}>
-            <option value="reviewer">Revisor</option>
-            <option value="manager">Gestor de puestos</option>
-            <option value="admin">Admin total</option>
+            <option value="reviewer">Reviewer</option>
+            <option value="manager">Manager</option>
+            <option value="admin">Admin</option>
           </select>
         </div>
-        <button className="btn btn-primary" style={{ alignSelf: "end" }}>Agregar</button>
+        <button className="btn btn-primary" style={{ alignSelf: "end" }}>Add</button>
       </form>
 
       <div className="staff-table-wrap">
         <table className="staff-table">
-          <thead><tr><th>Tipo</th><th>Valor</th><th>Nivel</th><th></th></tr></thead>
+          <thead><tr><th>Type</th><th>Value</th><th>Level</th><th></th></tr></thead>
           <tbody>
             {entries.map((e) => (
               <tr key={e.id}>
@@ -894,13 +894,13 @@ function LogsTab() {
     fetch("/api/staff/logs").then((r) => r.json()).then((d) => setLogs(d.logs || []));
   }, []);
 
-  if (logs === null) return <p className="auth-hint">Cargando...</p>;
-  if (logs.length === 0) return <p className="auth-hint">Todavía no hay actividad registrada.</p>;
+  if (logs === null) return <p className="auth-hint">Loading...</p>;
+  if (logs.length === 0) return <p className="auth-hint">There is no activity registered yet.</p>;
 
   return (
     <div className="staff-table-wrap">
       <table className="staff-table">
-        <thead><tr><th>Cuándo</th><th>Quién</th><th>Acción</th><th>Objetivo</th><th>Detalles</th></tr></thead>
+        <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Objective</th><th>Details</th></tr></thead>
         <tbody>
           {logs.map((l) => (
             <tr key={l.id}>
@@ -1063,7 +1063,7 @@ function SessionsTab() {
     setAttendeesFor(id);
   }
 
-  if (sessions === null) return <p className="auth-hint">Cargando...</p>;
+  if (sessions === null) return <p className="auth-hint">Loading...</p>;
 
   return (
     <div>
@@ -1078,7 +1078,7 @@ function SessionsTab() {
       <div className="staff-table-wrap">
         <table className="staff-table">
           <thead>
-            <tr><th>Tipo</th><th>Título</th><th>Host</th><th>Cuándo</th><th>Estado</th><th></th></tr>
+            <tr><th>Tipo</th><th>Title</th><th>Host</th><th>When</th><th>Status</th><th></th></tr>
           </thead>
           <tbody>
             {sessions.map((s) => (
@@ -1095,7 +1095,7 @@ function SessionsTab() {
                         {attendeesFor === s.id ? "Ocultar" : `Ver (${s.rsvpCount})`}
                       </button>
                       {s.status !== "cancelled" && (
-                        <button className="btn btn-ghost btn-sm" onClick={() => cancel(s.id)}>Cancelar</button>
+                        <button className="btn btn-ghost btn-sm" onClick={() => cancel(s.id)}>Cancel</button>
                       )}
                     </div>
                   </td>
