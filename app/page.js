@@ -15,12 +15,13 @@ function chunk(arr, size) {
 const LEVEL_LABEL = { reviewer: "Revisor", manager: "Gestor de puestos", admin: "Admin total" };
 
 export default function Page() {
-  const [view, setView] = useState("landing"); // landing | apply | staff
+  const [view, setView] = useState("landing"); // landing | apply | staff | sessions
   const [postings, setPostings] = useState([]);
   const [selectedSlug, setSelectedSlug] = useState(null);
   const [posting, setPosting] = useState(null);
   const [section, setSection] = useState(0);
   const [answers, setAnswers] = useState({});
+  const [sessions, setSessions] = useState([]);
 
   const [authUser, setAuthUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -39,7 +40,24 @@ export default function Page() {
   useEffect(() => {
     fetchMe();
     fetchPostings();
+    fetchSessions();
   }, []);
+
+  async function fetchSessions() {
+    const res = await fetch("/api/sessions");
+    const data = await res.json();
+    setSessions(data.sessions || []);
+  }
+
+  async function toggleRsvp(id) {
+    const res = await fetch(`/api/sessions/${id}`, { method: "POST" });
+    const data = await res.json();
+    if (!res.ok) {
+      alert(data.error || "No se pudo actualizar tu RSVP.");
+      return;
+    }
+    await fetchSessions();
+  }
 
   async function fetchMe() {
     setAuthLoading(true);
@@ -190,6 +208,9 @@ export default function Page() {
           </div>
         </div>
         <div className="topbar-right">
+          <button className="btn btn-ghost btn-sm" onClick={() => setView("sessions")}>
+            Schedule
+          </button>
           {staff && (
             <button className="btn btn-ghost btn-sm" onClick={() => setView("staff")}>
               Staff panel
@@ -237,6 +258,16 @@ export default function Page() {
           openProfile={() => { setProfileOpen(true); setAuthTab("login"); }}
           onBack={() => setView("landing")}
           onSubmit={submitApplication}
+        />
+      )}
+
+      {view === "sessions" && (
+        <SessionsBoard
+          sessions={sessions}
+          authUser={authUser}
+          onToggleRsvp={toggleRsvp}
+          openProfile={() => { setProfileOpen(true); setAuthTab("login"); }}
+          onBack={() => setView("landing")}
         />
       )}
 
@@ -552,12 +583,14 @@ function StaffPanel({ staff, onBack, onPostingsChanged }) {
       <div className="staff-tabs">
         <button className={"staff-tab" + (tab === "applications" ? " active" : "")} onClick={() => setTab("applications")}>Solicitudes</button>
         {canManage && <button className={"staff-tab" + (tab === "postings" ? " active" : "")} onClick={() => setTab("postings")}>Puestos</button>}
+        {canManage && <button className={"staff-tab" + (tab === "sessions" ? " active" : "")} onClick={() => setTab("sessions")}>Sesiones</button>}
         {canAdmin && <button className={"staff-tab" + (tab === "whitelist" ? " active" : "")} onClick={() => setTab("whitelist")}>Whitelist</button>}
         <button className={"staff-tab" + (tab === "logs" ? " active" : "")} onClick={() => setTab("logs")}>Logs</button>
       </div>
 
       {tab === "applications" && <ApplicationsTab canManage={canManage} />}
       {tab === "postings" && canManage && <PostingsTab onPostingsChanged={onPostingsChanged} />}
+      {tab === "sessions" && canManage && <SessionsTab />}
       {tab === "whitelist" && canAdmin && <WhitelistTab />}
       {tab === "logs" && <LogsTab />}
     </div>
@@ -881,5 +914,259 @@ function LogsTab() {
         </tbody>
       </table>
     </div>
+  );
+}
+
+/* =========================== SCHEDULE BOARD =========================== */
+
+const TYPE_LABEL = {
+  training: "Training",
+  shift: "Shift",
+  event: "Event",
+  promotional_shift: "Promotional Shift",
+};
+
+const SESSION_STATUS_LABEL = {
+  scheduled: "SCHEDULED",
+  in_progress: "IN PROGRESS",
+  completed: "COMPLETED",
+  cancelled: "CANCELLED",
+};
+
+function formatWhen(s) {
+  const d = new Date(s.startsAt);
+  const dateStr = d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+  const timeStr = d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  if (s.status === "scheduled") {
+    if (s.minutesUntilStart < 60) return `${dateStr}, ${timeStr} · in ${Math.max(s.minutesUntilStart, 0)}m`;
+    if (s.minutesUntilStart < 60 * 24) return `${dateStr}, ${timeStr} · in ${Math.round(s.minutesUntilStart / 60)}h`;
+    return `${dateStr}, ${timeStr}`;
+  }
+  return `${dateStr}, ${timeStr}`;
+}
+
+function SessionsBoard({ sessions, authUser, onToggleRsvp, openProfile, onBack }) {
+  const active = sessions.filter((s) => s.status !== "completed");
+  const past = sessions.filter((s) => s.status === "completed");
+
+  return (
+    <div className="staff-wrap">
+      <button className="back-link" onClick={onBack}>&larr; Back to careers</button>
+      <div className="staff-head">
+        <h1 className="role-title">Schedule Board</h1>
+      </div>
+      <p className="auth-hint" style={{ marginBottom: 20 }}>
+        Trainings, shifts, events, and promotional shifts — synced with Discord and in-game.
+      </p>
+
+      {active.length === 0 ? (
+        <p className="auth-hint">No sessions scheduled right now.</p>
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          {active.map((s) => (
+            <SessionCard key={s.id} s={s} authUser={authUser} onToggleRsvp={onToggleRsvp} openProfile={openProfile} />
+          ))}
+        </div>
+      )}
+
+      {past.length > 0 && (
+        <>
+          <h3 style={{ fontSize: 13, color: "var(--muted)", marginTop: 30, marginBottom: 12 }}>Recently finished</h3>
+          <div style={{ display: "flex", flexDirection: "column", gap: 12, opacity: 0.6 }}>
+            {past.map((s) => (
+              <SessionCard key={s.id} s={s} authUser={authUser} onToggleRsvp={onToggleRsvp} openProfile={openProfile} readOnly />
+            ))}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function SessionCard({ s, authUser, onToggleRsvp, openProfile, readOnly }) {
+  const full = s.capacity != null && s.rsvpCount >= s.capacity && !s.iAmGoing;
+  return (
+    <div className="job-card">
+      <div className="job-stub"></div>
+      <div className="job-body">
+        <div className="job-top">
+          <div>
+            <p className="job-dept">{TYPE_LABEL[s.type] || s.type}</p>
+            <p className="job-title">{s.title}</p>
+          </div>
+          <span className={"status-pill " + s.status}>{SESSION_STATUS_LABEL[s.status]}</span>
+        </div>
+        <p className="job-meta">
+          Hosted by @{s.hostUsername}{s.coHosts?.length ? " & " + s.coHosts.map((h) => "@" + h).join(", ") : ""}
+        </p>
+        <div className="job-foot">
+          <span className="job-req">
+            {formatWhen(s)} · {s.durationMinutes}m {s.capacity != null && `· ${s.rsvpCount}/${s.capacity} spots`}
+          </span>
+          {!readOnly && s.status !== "completed" && (
+            authUser ? (
+              <button
+                className={s.iAmGoing ? "btn btn-ghost btn-sm" : "btn btn-amber btn-sm"}
+                disabled={full}
+                onClick={() => onToggleRsvp(s.id)}
+              >
+                {s.iAmGoing ? "Cancel RSVP" : full ? "Full" : "RSVP"}
+              </button>
+            ) : (
+              <button className="btn btn-ghost btn-sm" onClick={openProfile}>Sign in to RSVP</button>
+            )
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function SessionsTab() {
+  const [sessions, setSessions] = useState(null);
+  const [showForm, setShowForm] = useState(false);
+  const [attendeesFor, setAttendeesFor] = useState(null);
+  const [attendees, setAttendees] = useState([]);
+
+  useEffect(() => { load(); }, []);
+
+  async function load() {
+    const res = await fetch("/api/staff/sessions");
+    const data = await res.json();
+    setSessions(data.sessions || []);
+  }
+
+  async function handleCreate(payload) {
+    await fetch("/api/staff/sessions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    setShowForm(false);
+    await load();
+  }
+
+  async function cancel(id) {
+    await fetch(`/api/staff/sessions/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "cancel" }),
+    });
+    await load();
+  }
+
+  async function viewAttendees(id) {
+    if (attendeesFor === id) { setAttendeesFor(null); return; }
+    const res = await fetch(`/api/staff/sessions/${id}`);
+    const data = await res.json();
+    setAttendees(data.attendees || []);
+    setAttendeesFor(id);
+  }
+
+  if (sessions === null) return <p className="auth-hint">Cargando...</p>;
+
+  return (
+    <div>
+      <div className="staff-actions" style={{ marginBottom: 16 }}>
+        <button className="btn btn-amber btn-sm" onClick={() => setShowForm((v) => !v)}>
+          {showForm ? "Cancelar" : "+ Nueva sesión"}
+        </button>
+      </div>
+
+      {showForm && <NewSessionForm onCreate={handleCreate} />}
+
+      <div className="staff-table-wrap">
+        <table className="staff-table">
+          <thead>
+            <tr><th>Tipo</th><th>Título</th><th>Host</th><th>Cuándo</th><th>Estado</th><th></th></tr>
+          </thead>
+          <tbody>
+            {sessions.map((s) => (
+              <Fragment key={s.id}>
+                <tr>
+                  <td>{TYPE_LABEL[s.type] || s.type}</td>
+                  <td>{s.title}</td>
+                  <td>@{s.hostUsername}</td>
+                  <td>{new Date(s.startsAt).toLocaleString()}</td>
+                  <td><span className={"status-chip " + s.status}>{s.status}</span></td>
+                  <td>
+                    <div className="staff-actions">
+                      <button className="btn btn-ghost btn-sm" onClick={() => viewAttendees(s.id)}>
+                        {attendeesFor === s.id ? "Ocultar" : `Ver (${s.rsvpCount})`}
+                      </button>
+                      {s.status !== "cancelled" && (
+                        <button className="btn btn-ghost btn-sm" onClick={() => cancel(s.id)}>Cancelar</button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+                {attendeesFor === s.id && (
+                  <tr>
+                    <td colSpan={6}>
+                      <div className="answers-box">
+                        {attendees.length === 0 ? (
+                          <span style={{ color: "var(--muted)", fontSize: 13 }}>Nadie se ha apuntado todavía.</span>
+                        ) : (
+                          attendees.map((a, i) => <span key={i} className="mono" style={{ marginRight: 10 }}>@{a}</span>)
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                )}
+              </Fragment>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function NewSessionForm({ onCreate }) {
+  const [form, setForm] = useState({
+    type: "training",
+    title: "",
+    hostUsername: "",
+    coHostsText: "",
+    startsAt: "",
+    durationMinutes: 60,
+    capacity: "",
+  });
+
+  function submit(e) {
+    e.preventDefault();
+    const coHosts = form.coHostsText.split(",").map((s) => s.trim()).filter(Boolean);
+    onCreate({
+      type: form.type,
+      title: form.title,
+      hostUsername: form.hostUsername,
+      coHosts,
+      startsAt: new Date(form.startsAt).toISOString(),
+      durationMinutes: Number(form.durationMinutes) || 60,
+      capacity: form.capacity ? Number(form.capacity) : null,
+    });
+  }
+
+  return (
+    <form className="posting-form" onSubmit={submit}>
+      <div className="posting-grid">
+        <div className="field-sm">
+          <label>Tipo</label>
+          <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
+            <option value="training">Training</option>
+            <option value="shift">Shift</option>
+            <option value="event">Event</option>
+            <option value="promotional_shift">Promotional Shift</option>
+          </select>
+        </div>
+        <div className="field-sm"><label>Título</label><input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required /></div>
+        <div className="field-sm"><label>Host (username)</label><input value={form.hostUsername} onChange={(e) => setForm({ ...form, hostUsername: e.target.value })} required /></div>
+        <div className="field-sm"><label>Co-hosts (separados por coma)</label><input value={form.coHostsText} onChange={(e) => setForm({ ...form, coHostsText: e.target.value })} /></div>
+        <div className="field-sm"><label>Fecha y hora</label><input type="datetime-local" value={form.startsAt} onChange={(e) => setForm({ ...form, startsAt: e.target.value })} required /></div>
+        <div className="field-sm"><label>Duración (minutos)</label><input type="number" value={form.durationMinutes} onChange={(e) => setForm({ ...form, durationMinutes: e.target.value })} /></div>
+        <div className="field-sm"><label>Cupo (vacío = sin límite)</label><input type="number" value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} /></div>
+      </div>
+      <button className="btn btn-primary">Crear sesión</button>
+    </form>
   );
 }

@@ -212,6 +212,10 @@ button{font-family:inherit;cursor:pointer;}
   font-family:'IBM Plex Mono';font-size:10.5px;font-weight:500;letter-spacing:0.08em;text-transform:uppercase;
   background:rgba(47,143,108,0.12);color:var(--teal);padding:5px 10px;border-radius:6px;white-space:nowrap;
 }
+.status-pill.in_progress{background:rgba(226,166,59,0.15);color:var(--amber-deep);}
+.status-pill.scheduled{background:rgba(27,42,74,0.1);color:var(--navy);}
+.status-pill.completed{background:rgba(92,100,120,0.15);color:var(--muted);}
+.status-pill.cancelled{background:rgba(196,72,60,0.12);color:var(--red);}
 .job-meta{font-size:12.5px;color:var(--muted);}
 .job-foot{display:flex;justify-content:space-between;align-items:center;margin-top:6px;}
 .job-req{font-size:13px;color:var(--muted);}

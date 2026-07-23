@@ -1,0 +1,76 @@
+import { NextResponse } from "next/server";
+import { supabase } from "@/lib/supabase";
+import { getStaffContext } from "@/lib/staffAuth";
+import { levelAtLeast } from "@/lib/permissions";
+import { logAudit } from "@/lib/audit";
+import { shapeSession } from "@/lib/sessions";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(req) {
+  const ctx = await getStaffContext(req);
+  if (!ctx || !levelAtLeast(ctx.level, "reviewer")) {
+    return NextResponse.json({ error: "Not authorized" }, { status: 403 });
+  }
+
+  const { data: sessions, error } = await supabase
+    .from("sessions")
+    .select("*")
+    .order("starts_at", { ascending: false })
+    .limit(200);
+
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  const ids = (sessions || []).map((s) => s.id);
+  let counts = {};
+  if (ids.length) {
+    const { data: rsvps } = await supabase
+      .from("session_rsvps")
+      .select("session_id")
+      .in("session_id", ids);
+    (rsvps || []).forEach((r) => { counts[r.session_id] = (counts[r.session_id] || 0) + 1; });
+  }
+
+  return NextResponse.json({ sessions: (sessions || []).map((s) => shapeSession(s, counts[s.id])) });
+}
+
+export async function POST(req) {
+  const ctx = await getStaffContext(req);
+  if (!ctx || !levelAtLeast(ctx.level, "manager")) {
+    return NextResponse.json({ error: "Not authorized" }, { status: 403 });
+  }
+
+  const body = await req.json();
+  const { type, title, hostUsername, coHosts, startsAt, durationMinutes, capacity } = body;
+
+  if (!type || !title || !hostUsername || !startsAt) {
+    return NextResponse.json({ error: "Faltan campos." }, { status: 400 });
+  }
+
+  const { data, error } = await supabase
+    .from("sessions")
+    .insert({
+      type,
+      title,
+      host_username: hostUsername,
+      co_hosts: coHosts || [],
+      starts_at: new Date(startsAt).toISOString(),
+      duration_minutes: durationMinutes || 60,
+      capacity: capacity || null,
+      created_by: ctx.username,
+    })
+    .select()
+    .single();
+
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  await logAudit(supabase, {
+    actorUsername: ctx.username,
+    actorRobloxId: ctx.robloxId,
+    action: "session_created",
+    target: data.id,
+    details: { title, type, startsAt },
+  });
+
+  return NextResponse.json({ session: data });
+}
