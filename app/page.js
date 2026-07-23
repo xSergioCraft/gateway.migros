@@ -292,7 +292,7 @@ function Landing({ postings, onApply }) {
       </div>
       <div className="listings">
         {postings.length === 0 && (
-          <p style={{ textAlign: "center", color: "var(--muted)" }}>No hay puestos abiertos por el momento.</p>
+          <p style={{ textAlign: "center", color: "var(--muted)" }}>There are no open positions at the moment.</p>
         )}
         {postings.map((job) => (
           <div className="job-card" key={job.slug}>
@@ -581,9 +581,9 @@ function StaffPanel({ staff, onBack, onPostingsChanged }) {
       </div>
 
       <div className="staff-tabs">
-        <button className={"staff-tab" + (tab === "applications" ? " active" : "")} onClick={() => setTab("applications")}>Solicitudes</button>
-        {canManage && <button className={"staff-tab" + (tab === "postings" ? " active" : "")} onClick={() => setTab("postings")}>Puestos</button>}
-        {canManage && <button className={"staff-tab" + (tab === "sessions" ? " active" : "")} onClick={() => setTab("sessions")}>Sesiones</button>}
+        <button className={"staff-tab" + (tab === "applications" ? " active" : "")} onClick={() => setTab("applications")}>Applications</button>
+        {canManage && <button className={"staff-tab" + (tab === "postings" ? " active" : "")} onClick={() => setTab("postings")}>Positions</button>}
+        {canManage && <button className={"staff-tab" + (tab === "sessions" ? " active" : "")} onClick={() => setTab("sessions")}>Sessions</button>}
         {canAdmin && <button className={"staff-tab" + (tab === "whitelist" ? " active" : "")} onClick={() => setTab("whitelist")}>Whitelist</button>}
         <button className={"staff-tab" + (tab === "logs" ? " active" : "")} onClick={() => setTab("logs")}>Logs</button>
       </div>
@@ -624,8 +624,8 @@ function ApplicationsTab() {
     }
   }
 
-  if (apps === null) return <p className="auth-hint">Cargando...</p>;
-  if (apps.length === 0) return <p className="auth-hint">Todavía no hay solicitudes.</p>;
+  if (apps === null) return <p className="auth-hint">Loading...</p>;
+  if (apps.length === 0) return <p className="auth-hint">There are no applications yet.</p>;
 
   return (
     <div className="staff-table-wrap">
