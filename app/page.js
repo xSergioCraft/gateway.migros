@@ -1105,7 +1105,7 @@ function SessionsTab() {
                     <td colSpan={6}>
                       <div className="answers-box">
                         {attendees.length === 0 ? (
-                          <span style={{ color: "var(--muted)", fontSize: 13 }}>Nadie se ha apuntado todavía.</span>
+                          <span style={{ color: "var(--muted)", fontSize: 13 }}>Nobody has signed up yet.</span>
                         ) : (
                           attendees.map((a, i) => <span key={i} className="mono" style={{ marginRight: 10 }}>@{a}</span>)
                         )}
@@ -1159,14 +1159,14 @@ function NewSessionForm({ onCreate }) {
             <option value="promotional_shift">Promotional Shift</option>
           </select>
         </div>
-        <div className="field-sm"><label>Título</label><input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required /></div>
+        <div className="field-sm"><label>Title</label><input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required /></div>
         <div className="field-sm"><label>Host (username)</label><input value={form.hostUsername} onChange={(e) => setForm({ ...form, hostUsername: e.target.value })} required /></div>
-        <div className="field-sm"><label>Co-hosts (separados por coma)</label><input value={form.coHostsText} onChange={(e) => setForm({ ...form, coHostsText: e.target.value })} /></div>
-        <div className="field-sm"><label>Fecha y hora</label><input type="datetime-local" value={form.startsAt} onChange={(e) => setForm({ ...form, startsAt: e.target.value })} required /></div>
-        <div className="field-sm"><label>Duración (minutos)</label><input type="number" value={form.durationMinutes} onChange={(e) => setForm({ ...form, durationMinutes: e.target.value })} /></div>
-        <div className="field-sm"><label>Cupo (vacío = sin límite)</label><input type="number" value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} /></div>
+        <div className="field-sm"><label>Co-hosts (separated by commas)</label><input value={form.coHostsText} onChange={(e) => setForm({ ...form, coHostsText: e.target.value })} /></div>
+        <div className="field-sm"><label>Date and time</label><input type="datetime-local" value={form.startsAt} onChange={(e) => setForm({ ...form, startsAt: e.target.value })} required /></div>
+        <div className="field-sm"><label>Duration (minutes)</label><input type="number" value={form.durationMinutes} onChange={(e) => setForm({ ...form, durationMinutes: e.target.value })} /></div>
+        <div className="field-sm"><label>Capacity  (empty = unlimited)</label><input type="number" value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} /></div>
       </div>
-      <button className="btn btn-primary">Crear sesión</button>
+      <button className="btn btn-primary">Create Session</button>
     </form>
   );
 }
