@@ -614,7 +614,7 @@ function StaffPanel({ staff, onBack, onPostingsChanged }) {
 
       <div className="staff-tabs">
         <button className={"staff-tab" + (tab === "applications" ? " active" : "")} onClick={() => setTab("applications")}>Applications</button>
-        {canManage && <button className={"staff-tab" + (tab === "postings" ? " active" : "")} onClick={() => setTab("postings")}>Postings</button>}
+        {canManage && <button className={"staff-tab" + (tab === "postings" ? " active" : "")} onClick={() => setTab("postings")}>Forms</button>}
         {canManage && <button className={"staff-tab" + (tab === "sessions" ? " active" : "")} onClick={() => setTab("sessions")}>Sessions</button>}
         {canAdmin && <button className={"staff-tab" + (tab === "whitelist" ? " active" : "")} onClick={() => setTab("whitelist")}>Whitelist</button>}
         <button className={"staff-tab" + (tab === "logs" ? " active" : "")} onClick={() => setTab("logs")}>Logs</button>
@@ -710,6 +710,7 @@ function PostingsTab({ onPostingsChanged }) {
   const [postings, setPostings] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [scheduleFor, setScheduleFor] = useState({}); // slug -> datetime string
+  const [editingSlug, setEditingSlug] = useState(null);
 
   useEffect(() => { load(); }, []);
 
@@ -730,27 +731,62 @@ function PostingsTab({ onPostingsChanged }) {
   }
 
   async function handleCreate(payload) {
-    await fetch("/api/staff/postings", {
+    const res = await fetch("/api/staff/postings", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
+    const data = await res.json();
+    if (!res.ok) {
+      alert("Couldn't create the form: " + (data.error || "unknown error"));
+      return;
+    }
     setShowForm(false);
+    await load();
+    onPostingsChanged?.();
+  }
+
+  async function handleUpdate(slug, payload) {
+    const res = await fetch(`/api/staff/postings/${slug}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      alert("Couldn't save changes: " + (data.error || "unknown error"));
+      return;
+    }
+    setEditingSlug(null);
     await load();
     onPostingsChanged?.();
   }
 
   if (postings === null) return <p className="auth-hint">Loading...</p>;
 
+  const editingPosting = postings.find((p) => p.slug === editingSlug);
+
   return (
     <div>
       <div className="staff-actions" style={{ marginBottom: 16 }}>
-        <button className="btn btn-amber btn-sm" onClick={() => setShowForm((v) => !v)}>
-          {showForm ? "Cancel" : "+ New posting"}
+        <button className="btn btn-amber btn-sm" onClick={() => { setShowForm((v) => !v); setEditingSlug(null); }}>
+          {showForm ? "Cancel" : "+ New form"}
         </button>
       </div>
 
-      {showForm && <NewPostingForm onCreate={handleCreate} />}
+      {showForm && <PostingForm onSubmit={handleCreate} submitLabel="Create form" />}
+
+      {editingPosting && (
+        <div style={{ marginBottom: 20 }}>
+          <div className="section-label">EDITING · {editingPosting.title}</div>
+          <PostingForm
+            initial={editingPosting}
+            onSubmit={(payload) => handleUpdate(editingPosting.slug, payload)}
+            submitLabel="Save changes"
+            onCancel={() => setEditingSlug(null)}
+          />
+        </div>
+      )}
 
       <div className="staff-table-wrap">
         <table className="staff-table">
@@ -766,6 +802,9 @@ function PostingsTab({ onPostingsChanged }) {
                 <td>{p.scheduled_open_at ? new Date(p.scheduled_open_at).toLocaleString() : "—"}</td>
                 <td>
                   <div className="staff-actions">
+                    <button className="btn btn-ghost btn-sm" onClick={() => { setEditingSlug(p.slug); setShowForm(false); }}>
+                      Edit
+                    </button>
                     {p.status !== "open" && (
                       <button className="btn btn-primary btn-sm" onClick={() => act(p.slug, "open")}>Open</button>
                     )}
@@ -807,12 +846,25 @@ const IMPORT_STEPS = [
   { key: "scanning", label: "Scanning for images" },
 ];
 
-function NewPostingForm({ onCreate }) {
+function questionsToText(questions) {
+  const pages = questionsToPages(questions || []);
+  return pages.map((page) => page.map((q) => q.label).join("\n")).join("\n\n");
+}
+
+function PostingForm({ initial, onSubmit, submitLabel, onCancel }) {
   const [form, setForm] = useState({
-    title: "", dept: "", location: "Migros Corporation Stores", pay: "Not Paid", jobType: "Full time",
-    about: "", signoff: "", activity: "",
-    responsibilitiesText: "", requirementsText: "", questionsText: "",
-    status: "draft",
+    title: initial?.title || "",
+    dept: initial?.dept || "",
+    location: initial?.location || "Migros Corporation Stores",
+    pay: initial?.pay || "Not Paid",
+    jobType: initial?.job_type || "Full time",
+    about: initial?.about || "",
+    signoff: initial?.signoff || "",
+    activity: initial?.activity || "",
+    responsibilitiesText: (initial?.responsibilities || []).join("\n"),
+    requirementsText: (initial?.requirements || []).join("\n"),
+    questionsText: questionsToText(initial?.questions),
+    status: initial?.status === "open" ? "open" : "draft",
   });
 
   const [showImport, setShowImport] = useState(false);
@@ -822,12 +874,13 @@ function NewPostingForm({ onCreate }) {
   const [importResult, setImportResult] = useState(null);
   const [excluded, setExcluded] = useState(new Set());
   const [imageAssignments, setImageAssignments] = useState({}); // imageUrl -> pageKey ("0", "1".."N", "final")
-  const [pageImages, setPageImages] = useState({}); // pageKey -> imageUrl, applied to the posting on submit
+  const [pageImages, setPageImages] = useState(initial?.page_images || {}); // pageKey -> imageUrl, applied to the posting on submit
 
   async function runImport() {
     setImportError("");
     setImportResult(null);
     setExcluded(new Set());
+
 
     setImportStep("connecting");
     let res;
@@ -917,7 +970,7 @@ function NewPostingForm({ onCreate }) {
         }))
       );
 
-    onCreate({
+    onSubmit({
       title: form.title, dept: form.dept, location: form.location, pay: form.pay, jobType: form.jobType,
       about: form.about, signoff: form.signoff, activity: form.activity,
       responsibilities, requirements, questions, status: form.status,
@@ -1036,7 +1089,7 @@ function NewPostingForm({ onCreate }) {
                 )}
 
                 <button type="button" className="btn btn-amber btn-sm" onClick={applyImportedQuestions}>
-                  Apply to this posting
+                  Apply to this form
                 </button>
               </div>
             )}
@@ -1078,7 +1131,12 @@ function NewPostingForm({ onCreate }) {
         })()}
       </div>
 
-      <button className="btn btn-primary">Create posting</button>
+      <div style={{ display: "flex", gap: 8 }}>
+        <button className="btn btn-primary">{submitLabel || "Create form"}</button>
+        {onCancel && (
+          <button type="button" className="btn btn-ghost" onClick={onCancel}>Cancel</button>
+        )}
+      </div>
     </form>
   );
 }
