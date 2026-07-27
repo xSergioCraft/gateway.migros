@@ -35,7 +35,7 @@ export async function POST(req) {
   const body = await req.json();
   const slug = slugify(body.slug || body.title || "");
   if (!slug || !body.title) {
-    return NextResponse.json({ error: "Falta el título." }, { status: 400 });
+    return NextResponse.json({ error: "Title is required." }, { status: 400 });
   }
 
   const status = ["open", "scheduled", "draft"].includes(body.status) ? body.status : "draft";
@@ -56,6 +56,7 @@ export async function POST(req) {
       responsibilities: Array.isArray(body.responsibilities) ? body.responsibilities : [],
       requirements,
       questions: Array.isArray(body.questions) ? body.questions : [],
+      page_images: body.pageImages && typeof body.pageImages === "object" ? body.pageImages : {},
       status,
       scheduled_open_at: status === "scheduled" ? body.scheduledOpenAt : null,
       req_count: requirements.length,

@@ -30,7 +30,7 @@ export async function POST(req) {
     !matchValue ||
     !["reviewer", "manager", "admin"].includes(permissionLevel)
   ) {
-    return NextResponse.json({ error: "Faltan campos o son inválidos." }, { status: 400 });
+    return NextResponse.json({ error: "Missing or invalid fields." }, { status: 400 });
   }
 
   const { data, error } = await supabase

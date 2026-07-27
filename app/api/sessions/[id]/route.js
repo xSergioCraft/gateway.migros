@@ -13,7 +13,7 @@ function getUserId(req) {
 export async function POST(req, { params }) {
   const userId = getUserId(req);
   if (!userId) {
-    return NextResponse.json({ error: "Inicia sesión para apuntarte." }, { status: 401 });
+    return NextResponse.json({ error: "Log in to RSVP." }, { status: 401 });
   }
 
   const { data: session } = await supabase
@@ -23,7 +23,7 @@ export async function POST(req, { params }) {
     .maybeSingle();
 
   if (!session || session.cancelled) {
-    return NextResponse.json({ error: "Esta sesión ya no está disponible." }, { status: 404 });
+    return NextResponse.json({ error: "This session is no longer available." }, { status: 404 });
   }
 
   const { data: existing } = await supabase
@@ -45,7 +45,7 @@ export async function POST(req, { params }) {
       .select("id", { count: "exact", head: true })
       .eq("session_id", params.id);
     if ((count || 0) >= session.capacity) {
-      return NextResponse.json({ error: "Esta sesión ya no tiene cupo." }, { status: 409 });
+      return NextResponse.json({ error: "This session is full." }, { status: 409 });
     }
   }
 

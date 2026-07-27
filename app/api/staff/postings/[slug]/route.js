@@ -16,6 +16,7 @@ const FIELD_MAP = {
   responsibilities: "responsibilities",
   requirements: "requirements",
   questions: "questions",
+  pageImages: "page_images",
 };
 
 export async function PATCH(req, { params }) {

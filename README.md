@@ -183,3 +183,53 @@ through it.
   the same row and resets it to "pending").
 
 
+## 8. Importing questions from a Google Form
+
+When creating a posting (Staff panel → Puestos → New posting), there's an
+**"Import from Google Form"** button above the questions field.
+
+**How it works:** the form must be shared as *"Anyone with the link can view/
+respond"*. Paste its URL and hit Import — the server fetches the form's public
+page and reads an embedded data structure Google's own form-renderer uses,
+pulls out the questions, and groups them into the same number of pages as the
+original form (Google's page breaks map 1:1 to the paging you already have in
+the application flow). You get a review screen to uncheck anything you don't
+want before it fills in the questions field.
+
+**Important limits, so there are no surprises:**
+- This is **not an official Google API** — there's no supported way to just
+  read an arbitrary form's structure from a URL, so this works by parsing an
+  internal, undocumented data blob from the page. It's a widely-used technique
+  and has been stable for years, but Google could change it without notice.
+  If imports suddenly stop working, that's almost certainly why — tell me and
+  I'll adjust the parser.
+- Processing takes a few seconds, not literally minutes — the progress bar
+  shows real steps (connect → read questions → group into pages → scan for
+  images) rather than an artificial wait.
+- Only **question text and page breaks** come across. Answer types (short
+  text vs. multiple choice, etc.), required/optional settings, and validation
+  rules are not imported — every imported question becomes a long-answer text
+  box, matching how the rest of this application form works.
+- If the form has images, they're detected and listed, but **nothing is done
+  with them yet** — this needs a decision on what "keeping" an image should
+  actually do on the posting (e.g. a banner image? attached to a specific
+  question?) before it's worth building.
+
+## 9. Page images on applications
+
+Run the migration first: Supabase → SQL Editor → paste `schema_page_images.sql` → Run.
+
+When creating a posting, there's a **"Page images"** section where you can paste
+an image URL for the intro page, each question page, and the final confirmation
+page. Applicants see that image while filling out that specific page.
+
+If you import from a Google Form, any images found in it show up with a
+dropdown so you can assign each one directly to a page (or skip it) instead of
+typing URLs by hand.
+
+**Current limitation:** page images can only be set when a posting is first
+created — there's no edit screen yet for changing them (or any other field) on
+a posting that already exists. For now, that has to be done directly in
+Supabase's Table Editor (`job_postings` → `page_images` column, a JSON object
+like `{"0": "https://...", "1": "https://...", "final": "https://..."}`). Say
+the word if you want a proper "Edit posting" screen added to the Staff panel.

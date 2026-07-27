@@ -11,13 +11,13 @@ export async function POST(req) {
   try {
     const { username } = await req.json();
     if (!username) {
-      return NextResponse.json({ error: "Escribe tu username de Roblox." }, { status: 400 });
+      return NextResponse.json({ error: "Enter your Roblox username." }, { status: 400 });
     }
 
     const robloxUser = await lookupUserByUsername(username.trim());
     if (!robloxUser) {
       return NextResponse.json(
-        { error: "No pudimos verificar esa cuenta de Roblox en este momento. Espera un momento e intenta otra vez." },
+        { error: "We couldn't verify that Roblox account right now. Wait a moment and try again." },
         { status: 404 }
       );
     }
@@ -32,7 +32,7 @@ export async function POST(req) {
 
     if (existing?.verified) {
       return NextResponse.json(
-        { error: "Esta cuenta de Roblox ya está registrada. Inicia sesión en vez de crear una cuenta." },
+        { error: "This Roblox account is already registered. Log in instead of creating a new account." },
         { status: 409 }
       );
     }
@@ -69,6 +69,6 @@ export async function POST(req) {
     });
   } catch (err) {
     console.error("register/start threw", err);
-    return NextResponse.json({ error: "Algo salió mal en el servidor. Intenta de nuevo." }, { status: 500 });
+    return NextResponse.json({ error: "Something went wrong on the server. Please try again." }, { status: 500 });
   }
 }

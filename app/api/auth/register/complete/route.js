@@ -10,10 +10,10 @@ export async function POST(req) {
   const { robloxId, password } = await req.json();
 
   if (!robloxId || !password) {
-    return NextResponse.json({ error: "Faltan campos." }, { status: 400 });
+    return NextResponse.json({ error: "Missing fields." }, { status: 400 });
   }
   if (password.length < 8) {
-    return NextResponse.json({ error: "La contraseña debe tener al menos 8 caracteres." }, { status: 400 });
+    return NextResponse.json({ error: "Password must be at least 8 characters." }, { status: 400 });
   }
 
   const { data: user } = await supabase
@@ -24,21 +24,21 @@ export async function POST(req) {
 
   if (!user || !user.verification_code) {
     return NextResponse.json(
-      { error: "No hay una verificación pendiente para esta cuenta. Empieza de nuevo." },
+      { error: "There's no pending verification for this account. Start again." },
       { status: 400 }
     );
   }
 
   const ageMinutes = (Date.now() - new Date(user.code_created_at).getTime()) / 60000;
   if (ageMinutes > CODE_TTL_MINUTES) {
-    return NextResponse.json({ error: "El código expiró. Empieza de nuevo." }, { status: 400 });
+    return NextResponse.json({ error: "The code expired. Start again." }, { status: 400 });
   }
 
   const profile = await getUserProfile(robloxId);
   const bio = profile?.description || "";
   if (!bio.includes(user.verification_code)) {
     return NextResponse.json(
-      { error: "Todavía no encontramos el código en tu bio de Roblox. Guárdalo ahí y vuelve a intentar." },
+      { error: "We couldn't find the code in your Roblox bio yet. Save it there and try again." },
       { status: 400 }
     );
   }

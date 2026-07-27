@@ -11,12 +11,12 @@ function getSessionUserId(req) {
 export async function POST(req) {
   const userId = getSessionUserId(req);
   if (!userId) {
-    return NextResponse.json({ error: "Inicia sesión para enviar tu solicitud." }, { status: 401 });
+    return NextResponse.json({ error: "Log in to submit your application." }, { status: 401 });
   }
 
   const { jobSlug, answers } = await req.json();
   if (!jobSlug || !answers) {
-    return NextResponse.json({ error: "Faltan campos." }, { status: 400 });
+    return NextResponse.json({ error: "Missing fields." }, { status: 400 });
   }
 
   const { error } = await supabase.from("applications").upsert(
@@ -37,7 +37,7 @@ export async function POST(req) {
 export async function GET(req) {
   const userId = getSessionUserId(req);
   if (!userId) {
-    return NextResponse.json({ error: "Inicia sesión." }, { status: 401 });
+    return NextResponse.json({ error: "Log in." }, { status: 401 });
   }
 
   const { data } = await supabase

@@ -12,6 +12,23 @@ function chunk(arr, size) {
   return out;
 }
 
+// Groups a posting's questions into pages. If the questions carry an explicit
+// `page` number (set manually, or imported from a Google Form), that grouping
+// is respected exactly - including preserving the original page count. Older
+// postings created before this existed have no `page` field, so they fall
+// back to the previous behavior of pairing questions two-by-two.
+function questionsToPages(questions) {
+  if (!questions || questions.length === 0) return [];
+  const hasPages = questions.some((q) => q.page != null);
+  if (!hasPages) return chunk(questions, 2);
+  const maxPage = Math.max(...questions.map((q) => q.page || 1));
+  const pages = [];
+  for (let p = 1; p <= maxPage; p++) {
+    pages.push(questions.filter((q) => (q.page || 1) === p));
+  }
+  return pages.filter((p) => p.length > 0);
+}
+
 const LEVEL_LABEL = { reviewer: "Revisor", manager: "Gestor de puestos", admin: "Admin total" };
 
 export default function Page() {
@@ -87,7 +104,7 @@ export default function Page() {
     const res = await fetch(`/api/postings/${slug}`);
     const data = await res.json();
     if (!res.ok) {
-      alert(data.error || "Esta publicación ya no está disponible.");
+      alert(data.error || "This posting is no longer available.");
       return;
     }
     setPosting(data.posting);
@@ -192,7 +209,7 @@ export default function Page() {
       alert(data.error || "Could not submit your application.");
       return;
     }
-    const totalSections = chunk(posting.questions || [], 2).length;
+    const totalSections = questionsToPages(posting.questions || []).length;
     setSection(totalSections + 1);
     await fetchMe();
   }
@@ -292,7 +309,7 @@ function Landing({ postings, onApply }) {
       </div>
       <div className="listings">
         {postings.length === 0 && (
-          <p style={{ textAlign: "center", color: "var(--muted)" }}>There are no open positions at the moment.</p>
+          <p style={{ textAlign: "center", color: "var(--muted)" }}>No open positions right now.</p>
         )}
         {postings.map((job) => (
           <div className="job-card" key={job.slug}>
@@ -319,8 +336,9 @@ function Landing({ postings, onApply }) {
 }
 
 function Apply({ posting, section, setSection, answers, setAnswers, authUser, openProfile, onBack, onSubmit }) {
-  const sections = chunk(posting.questions || [], 2);
+  const sections = questionsToPages(posting.questions || []);
   const totalSections = sections.length;
+  const pageImages = posting.page_images || {};
 
   return (
     <div className="apply-wrap">
@@ -362,7 +380,7 @@ function Apply({ posting, section, setSection, answers, setAnswers, authUser, op
         </div>
         <div className="form-card-body">
           {section === 0 && (
-            <IdentityStep authUser={authUser} openProfile={openProfile} onContinue={() => setSection(1)} totalSections={totalSections} />
+            <IdentityStep authUser={authUser} openProfile={openProfile} onContinue={() => setSection(1)} totalSections={totalSections} image={pageImages["0"]} />
           )}
           {section >= 1 && section <= totalSections && (
             <QuestionSection
@@ -373,18 +391,29 @@ function Apply({ posting, section, setSection, answers, setAnswers, authUser, op
               answers={answers}
               setAnswers={setAnswers}
               onSubmit={onSubmit}
+              image={pageImages[String(section)]}
             />
           )}
-          {section > totalSections && section !== 0 && <Confirm />}
+          {section > totalSections && section !== 0 && <Confirm image={pageImages["final"]} />}
         </div>
       </div>
     </div>
   );
 }
 
-function IdentityStep({ authUser, openProfile, onContinue, totalSections }) {
+function PageImage({ src }) {
+  if (!src) return null;
+  return (
+    <div style={{ margin: "-4px 0 18px", borderRadius: 10, overflow: "hidden" }}>
+      <img src={src} alt="" style={{ width: "100%", maxHeight: 180, objectFit: "cover", display: "block" }} />
+    </div>
+  );
+}
+
+function IdentityStep({ authUser, openProfile, onContinue, totalSections, image }) {
   return (
     <>
+      <PageImage src={image} />
       <div className="section-label">SECTION 0 OF {totalSections} · VERIFY IDENTITY</div>
       {authUser ? (
         <>
@@ -412,7 +441,7 @@ function IdentityStep({ authUser, openProfile, onContinue, totalSections }) {
   );
 }
 
-function QuestionSection({ section, totalSections, questions, setSection, answers, setAnswers, onSubmit }) {
+function QuestionSection({ section, totalSections, questions, setSection, answers, setAnswers, onSubmit, image }) {
   const dots = Array.from({ length: totalSections }, (_, i) => {
     const idx = i + 1;
     let cls = "step-dot";
@@ -433,6 +462,7 @@ function QuestionSection({ section, totalSections, questions, setSection, answer
 
   return (
     <>
+      <PageImage src={image} />
       <div className="section-progress">{dots}</div>
       <div className="section-label">SECTION {section} OF {totalSections}</div>
       {questions.map((q) => {
@@ -461,9 +491,10 @@ function QuestionSection({ section, totalSections, questions, setSection, answer
   );
 }
 
-function Confirm() {
+function Confirm({ image }) {
   return (
     <div className="confirm-box">
+      <PageImage src={image} />
       <div className="stamp">✓</div>
       <h3>Application submitted</h3>
       <p>Your responses have been saved to your Migros Corporation personnel file.<br />
@@ -471,6 +502,7 @@ function Confirm() {
     </div>
   );
 }
+
 
 function ProfilePanel({
   authUser, authTab, setAuthTab, authBusy, authError,
@@ -582,7 +614,7 @@ function StaffPanel({ staff, onBack, onPostingsChanged }) {
 
       <div className="staff-tabs">
         <button className={"staff-tab" + (tab === "applications" ? " active" : "")} onClick={() => setTab("applications")}>Applications</button>
-        {canManage && <button className={"staff-tab" + (tab === "postings" ? " active" : "")} onClick={() => setTab("postings")}>Positions</button>}
+        {canManage && <button className={"staff-tab" + (tab === "postings" ? " active" : "")} onClick={() => setTab("postings")}>Postings</button>}
         {canManage && <button className={"staff-tab" + (tab === "sessions" ? " active" : "")} onClick={() => setTab("sessions")}>Sessions</button>}
         {canAdmin && <button className={"staff-tab" + (tab === "whitelist" ? " active" : "")} onClick={() => setTab("whitelist")}>Whitelist</button>}
         <button className={"staff-tab" + (tab === "logs" ? " active" : "")} onClick={() => setTab("logs")}>Logs</button>
@@ -625,13 +657,13 @@ function ApplicationsTab() {
   }
 
   if (apps === null) return <p className="auth-hint">Loading...</p>;
-  if (apps.length === 0) return <p className="auth-hint">There are no applications yet.</p>;
+  if (apps.length === 0) return <p className="auth-hint">No applications yet.</p>;
 
   return (
     <div className="staff-table-wrap">
       <table className="staff-table">
         <thead>
-          <tr><th>Position</th><th>Applicant</th><th>Status</th><th>Sent</th><th></th></tr>
+          <tr><th>Posting</th><th>Applicant</th><th>Status</th><th>Submitted</th><th></th></tr>
         </thead>
         <tbody>
           {apps.map((a) => (
@@ -643,7 +675,7 @@ function ApplicationsTab() {
                 <td>{new Date(a.submitted_at).toLocaleString()}</td>
                 <td>
                   <button className="btn btn-ghost btn-sm" onClick={() => setOpenId(openId === a.id ? null : a.id)}>
-                    {openId === a.id ? "Ocultar" : "Ver"}
+                    {openId === a.id ? "Hide" : "View"}
                   </button>
                 </td>
               </tr>
@@ -658,9 +690,9 @@ function ApplicationsTab() {
                         </div>
                       ))}
                       <div className="staff-actions">
-                        <button className="btn btn-primary btn-sm" disabled={busyId === a.id} onClick={() => setStatus(a.id, "accepted")}>Accept</button>
-                        <button className="btn btn-ghost btn-sm" disabled={busyId === a.id} onClick={() => setStatus(a.id, "rejected")}>Reject</button>
-                        <button className="btn btn-ghost btn-sm" disabled={busyId === a.id} onClick={() => setStatus(a.id, "pending")}>Mark Pending</button>
+                        <button className="btn btn-primary btn-sm" disabled={busyId === a.id} onClick={() => setStatus(a.id, "accepted")}>Aceptar</button>
+                        <button className="btn btn-ghost btn-sm" disabled={busyId === a.id} onClick={() => setStatus(a.id, "rejected")}>Rechazar</button>
+                        <button className="btn btn-ghost btn-sm" disabled={busyId === a.id} onClick={() => setStatus(a.id, "pending")}>Marcar pendiente</button>
                       </div>
                     </div>
                   </td>
@@ -714,7 +746,7 @@ function PostingsTab({ onPostingsChanged }) {
     <div>
       <div className="staff-actions" style={{ marginBottom: 16 }}>
         <button className="btn btn-amber btn-sm" onClick={() => setShowForm((v) => !v)}>
-          {showForm ? "Cancelar" : "+ Nuevo puesto"}
+          {showForm ? "Cancel" : "+ New posting"}
         </button>
       </div>
 
@@ -723,7 +755,7 @@ function PostingsTab({ onPostingsChanged }) {
       <div className="staff-table-wrap">
         <table className="staff-table">
           <thead>
-            <tr><th>Title</th><th>Form</th><th>Status</th><th>Scheduled to</th><th></th></tr>
+            <tr><th>Title</th><th>Slug</th><th>Status</th><th>Scheduled for</th><th></th></tr>
           </thead>
           <tbody>
             {postings.map((p) => (
@@ -751,7 +783,7 @@ function PostingsTab({ onPostingsChanged }) {
                       disabled={!scheduleFor[p.slug]}
                       onClick={() => act(p.slug, "schedule", new Date(scheduleFor[p.slug]).toISOString())}
                     >
-                      Programar
+                      Schedule
                     </button>
                   </div>
                 </td>
@@ -764,6 +796,17 @@ function PostingsTab({ onPostingsChanged }) {
   );
 }
 
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+const IMPORT_STEPS = [
+  { key: "connecting", label: "Connecting to Google Forms" },
+  { key: "parsing", label: "Reading questions" },
+  { key: "grouping", label: "Grouping into pages" },
+  { key: "scanning", label: "Scanning for images" },
+];
+
 function NewPostingForm({ onCreate }) {
   const [form, setForm] = useState({
     title: "", dept: "", location: "Migros Corporation Stores", pay: "Not Paid", jobType: "Full time",
@@ -772,17 +815,113 @@ function NewPostingForm({ onCreate }) {
     status: "draft",
   });
 
+  const [showImport, setShowImport] = useState(false);
+  const [importUrl, setImportUrl] = useState("");
+  const [importStep, setImportStep] = useState(null); // null | one of IMPORT_STEPS keys | "error" | "done"
+  const [importError, setImportError] = useState("");
+  const [importResult, setImportResult] = useState(null);
+  const [excluded, setExcluded] = useState(new Set());
+  const [imageAssignments, setImageAssignments] = useState({}); // imageUrl -> pageKey ("0", "1".."N", "final")
+  const [pageImages, setPageImages] = useState({}); // pageKey -> imageUrl, applied to the posting on submit
+
+  async function runImport() {
+    setImportError("");
+    setImportResult(null);
+    setExcluded(new Set());
+
+    setImportStep("connecting");
+    let res;
+    try {
+      res = await fetch("/api/staff/postings/import-google-form", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: importUrl }),
+      });
+    } catch {
+      setImportError("Network error reaching the server.");
+      setImportStep("error");
+      return;
+    }
+    await sleep(500);
+
+    setImportStep("parsing");
+    const data = await res.json();
+    await sleep(400);
+
+    if (!res.ok) {
+      setImportError(data.error || "Import failed.");
+      setImportStep("error");
+      return;
+    }
+
+    setImportStep("grouping");
+    await sleep(400);
+
+    setImportStep("scanning");
+    await sleep(400);
+
+    setImportResult(data);
+    setImportStep("done");
+    if (data.title) setForm((f) => ({ ...f, title: f.title || data.title }));
+  }
+
+  function applyImportedQuestions() {
+    if (!importResult) return;
+    const text = importResult.pages
+      .map((page) => page.filter((q) => !excluded.has(q.id)).map((q) => q.label).join("\n"))
+      .filter(Boolean)
+      .join("\n\n");
+    setForm((f) => ({ ...f, questionsText: text }));
+
+    // Merge any image-to-page assignments the staff member picked.
+    setPageImages((prev) => {
+      const next = { ...prev };
+      for (const [url, pageKey] of Object.entries(imageAssignments)) {
+        if (pageKey && pageKey !== "none") next[pageKey] = url;
+      }
+      return next;
+    });
+
+    setShowImport(false);
+  }
+
+  function toggleExcluded(id) {
+    setExcluded((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  }
+
+  function setPageImage(pageKey, url) {
+    setPageImages((prev) => {
+      const next = { ...prev };
+      if (url) next[pageKey] = url; else delete next[pageKey];
+      return next;
+    });
+  }
+
   function submit(e) {
     e.preventDefault();
     const responsibilities = form.responsibilitiesText.split("\n").map((s) => s.trim()).filter(Boolean);
     const requirements = form.requirementsText.split("\n").map((s) => s.trim()).filter(Boolean);
-    const questions = form.questionsText.split("\n").map((s) => s.trim()).filter(Boolean)
-      .map((label, i) => ({ id: "q" + (i + 1), label }));
+    const questions = form.questionsText
+      .split(/\n\s*\n/) // blank line = new page
+      .map((page) => page.split("\n").map((s) => s.trim()).filter(Boolean))
+      .filter((page) => page.length > 0)
+      .flatMap((pageQuestions, pageIndex) =>
+        pageQuestions.map((label, i) => ({
+          id: "q" + (pageIndex + 1) + "_" + (i + 1),
+          label,
+          page: pageIndex + 1,
+        }))
+      );
 
     onCreate({
       title: form.title, dept: form.dept, location: form.location, pay: form.pay, jobType: form.jobType,
       about: form.about, signoff: form.signoff, activity: form.activity,
       responsibilities, requirements, questions, status: form.status,
+      pageImages,
     });
   }
 
@@ -790,25 +929,156 @@ function NewPostingForm({ onCreate }) {
     <form className="posting-form" onSubmit={submit}>
       <div className="posting-grid">
         <div className="field-sm"><label>Title</label><input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required /></div>
-        <div className="field-sm"><label>Departament</label><input value={form.dept} onChange={(e) => setForm({ ...form, dept: e.target.value })} /></div>
+        <div className="field-sm"><label>Department</label><input value={form.dept} onChange={(e) => setForm({ ...form, dept: e.target.value })} /></div>
         <div className="field-sm"><label>Location</label><input value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} /></div>
-        <div className="field-sm"><label>Payment</label><input value={form.pay} onChange={(e) => setForm({ ...form, pay: e.target.value })} /></div>
+        <div className="field-sm"><label>Pay</label><input value={form.pay} onChange={(e) => setForm({ ...form, pay: e.target.value })} /></div>
         <div className="field-sm"><label>Type</label><input value={form.jobType} onChange={(e) => setForm({ ...form, jobType: e.target.value })} /></div>
         <div className="field-sm">
-          <label>Initial Status</label>
+          <label>Initial status</label>
           <select value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })}>
             <option value="draft">Draft</option>
-            <option value="open">Open Now</option>
+            <option value="open">Open now</option>
           </select>
         </div>
       </div>
-      <div className="field-sm"><label>About the position</label><textarea value={form.about} onChange={(e) => setForm({ ...form, about: e.target.value })} /></div>
-      <div className="field-sm"><label>SignOff (one line per signoff)</label><textarea value={form.signoff} onChange={(e) => setForm({ ...form, signoff: e.target.value })} /></div>
-      <div className="field-sm"><label>Activity Requirements</label><input value={form.activity} onChange={(e) => setForm({ ...form, activity: e.target.value })} /></div>
+      <div className="field-sm"><label>About the role</label><textarea value={form.about} onChange={(e) => setForm({ ...form, about: e.target.value })} /></div>
+      <div className="field-sm"><label>Signoff (one line per director)</label><textarea value={form.signoff} onChange={(e) => setForm({ ...form, signoff: e.target.value })} /></div>
+      <div className="field-sm"><label>Activity requirements</label><input value={form.activity} onChange={(e) => setForm({ ...form, activity: e.target.value })} /></div>
       <div className="field-sm"><label>Responsibilities (one per line)</label><textarea value={form.responsibilitiesText} onChange={(e) => setForm({ ...form, responsibilitiesText: e.target.value })} /></div>
       <div className="field-sm"><label>Requirements (one per line)</label><textarea value={form.requirementsText} onChange={(e) => setForm({ ...form, requirementsText: e.target.value })} /></div>
-      <div className="field-sm"><label>Form questions (one per line)</label><textarea value={form.questionsText} onChange={(e) => setForm({ ...form, questionsText: e.target.value })} /></div>
-      <button className="btn btn-primary">Create Position</button>
+      <div className="field-sm">
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
+          <label style={{ marginBottom: 0 }}>Application questions (one per line — leave a blank line between pages)</label>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowImport((v) => !v)}>
+            {showImport ? "Close" : "Import from Google Form"}
+          </button>
+        </div>
+
+        {showImport && (
+          <div className="posting-form" style={{ marginBottom: 14 }}>
+            <div className="field-sm">
+              <label>Google Form URL (must be shared as "Anyone with the link")</label>
+              <div style={{ display: "flex", gap: 8 }}>
+                <input
+                  style={{ flex: 1 }}
+                  value={importUrl}
+                  onChange={(e) => setImportUrl(e.target.value)}
+                  placeholder="https://docs.google.com/forms/d/e/.../viewform"
+                />
+                <button type="button" className="btn btn-primary btn-sm" onClick={runImport} disabled={!importUrl || (importStep && importStep !== "done" && importStep !== "error")}>
+                  Import
+                </button>
+              </div>
+            </div>
+
+            {importStep && importStep !== "error" && (
+              <div style={{ margin: "14px 0" }}>
+                {IMPORT_STEPS.map((s, i) => {
+                  const currentIndex = IMPORT_STEPS.findIndex((x) => x.key === importStep);
+                  const state = importStep === "done" || i < currentIndex ? "done" : i === currentIndex ? "current" : "";
+                  return (
+                    <div key={s.key} style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 6 }}>
+                      <div className={"step-dot " + state} style={{ flex: "0 0 24px", height: 5 }}></div>
+                      <span style={{ fontSize: 12.5, color: state === "" ? "var(--muted)" : "var(--ink)" }}>{s.label}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {importStep === "error" && <div className="auth-error">{importError}</div>}
+
+            {importStep === "done" && importResult && (
+              <div style={{ marginTop: 14 }}>
+                <p className="auth-hint">
+                  Found {importResult.questionCount} question(s) across {importResult.pages.length} page(s).
+                  Uncheck anything you don't want to bring over, then apply.
+                </p>
+                {importResult.pages.map((page, pi) => (
+                  <div key={pi} style={{ marginBottom: 12 }}>
+                    <div className="section-label">PAGE {pi + 1}</div>
+                    {page.map((q) => (
+                      <label key={q.id} style={{ display: "flex", gap: 8, fontSize: 13.5, marginBottom: 6, alignItems: "flex-start" }}>
+                        <input
+                          type="checkbox"
+                          checked={!excluded.has(q.id)}
+                          onChange={() => toggleExcluded(q.id)}
+                          style={{ marginTop: 3 }}
+                        />
+                        <span>{q.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                ))}
+
+                {importResult.images?.length > 0 && (
+                  <div style={{ marginTop: 10 }}>
+                    <div className="section-label">
+                      FOUND {importResult.images.length} IMAGE(S) — ASSIGN TO A PAGE OR SKIP
+                    </div>
+                    {importResult.images.map((url, i) => (
+                      <div key={i} style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
+                        <img src={url} alt="" style={{ width: 56, height: 40, objectFit: "cover", borderRadius: 6, border: "1px solid var(--line)" }} />
+                        <select
+                          value={imageAssignments[url] || "none"}
+                          onChange={(e) => setImageAssignments((prev) => ({ ...prev, [url]: e.target.value }))}
+                        >
+                          <option value="none">Don't use</option>
+                          <option value="0">Intro page</option>
+                          {importResult.pages.map((_, pi) => (
+                            <option key={pi} value={String(pi + 1)}>Page {pi + 1}</option>
+                          ))}
+                          <option value="final">Final / confirmation page</option>
+                        </select>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <button type="button" className="btn btn-amber btn-sm" onClick={applyImportedQuestions}>
+                  Apply to this posting
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        <textarea
+          value={form.questionsText}
+          onChange={(e) => setForm({ ...form, questionsText: e.target.value })}
+          placeholder={"Why would you like to apply?\nWhat experience do you have?\n\nWhat skills do you bring?"}
+          rows={6}
+        />
+      </div>
+
+      <div className="field-sm">
+        <label>Page images (optional — shown while the applicant fills that page)</label>
+        <div className="hint">Paste an image URL for any page you want illustrated. Leave blank to skip.</div>
+        {(() => {
+          const pageCount = form.questionsText
+            .split(/\n\s*\n/)
+            .map((p) => p.split("\n").map((s) => s.trim()).filter(Boolean))
+            .filter((p) => p.length > 0).length;
+          const pageOptions = [
+            { key: "0", label: "Intro page" },
+            ...Array.from({ length: pageCount }, (_, i) => ({ key: String(i + 1), label: `Page ${i + 1}` })),
+            { key: "final", label: "Final / confirmation page" },
+          ];
+          return pageOptions.map((opt) => (
+            <div key={opt.key} style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8 }}>
+              <span style={{ width: 130, fontSize: 12.5, color: "var(--muted)", flexShrink: 0 }}>{opt.label}</span>
+              <input
+                style={{ flex: 1 }}
+                placeholder="https://..."
+                value={pageImages[opt.key] || ""}
+                onChange={(e) => setPageImage(opt.key, e.target.value)}
+              />
+            </div>
+          ));
+        })()}
+      </div>
+
+      <button className="btn btn-primary">Create posting</button>
     </form>
   );
 }
@@ -847,25 +1117,25 @@ function WhitelistTab() {
     <div>
       <form className="posting-grid" onSubmit={add} style={{ marginBottom: 20 }}>
         <div className="field-sm">
-          <label>Tipo</label>
+          <label>Type</label>
           <select value={form.matchType} onChange={(e) => setForm({ ...form, matchType: e.target.value })}>
-            <option value="role">Group Role</option>
+            <option value="role">Group role</option>
             <option value="username">Username</option>
           </select>
         </div>
         <div className="field-sm">
-          <label>{form.matchType === "role" ? "Exact role name" : "Roblox Username"}</label>
+          <label>{form.matchType === "role" ? "Nombre exacto del rol" : "Username de Roblox"}</label>
           <input value={form.matchValue} onChange={(e) => setForm({ ...form, matchValue: e.target.value })} required />
         </div>
         <div className="field-sm">
           <label>Level</label>
           <select value={form.permissionLevel} onChange={(e) => setForm({ ...form, permissionLevel: e.target.value })}>
-            <option value="reviewer">Reviewer</option>
-            <option value="manager">Manager</option>
-            <option value="admin">Admin</option>
+            <option value="reviewer">Revisor</option>
+            <option value="manager">Gestor de puestos</option>
+            <option value="admin">Admin total</option>
           </select>
         </div>
-        <button className="btn btn-primary" style={{ alignSelf: "end" }}>Add</button>
+        <button className="btn btn-primary" style={{ alignSelf: "end" }}>Agregar</button>
       </form>
 
       <div className="staff-table-wrap">
@@ -895,12 +1165,12 @@ function LogsTab() {
   }, []);
 
   if (logs === null) return <p className="auth-hint">Loading...</p>;
-  if (logs.length === 0) return <p className="auth-hint">There is no activity registered yet.</p>;
+  if (logs.length === 0) return <p className="auth-hint">No activity logged yet.</p>;
 
   return (
     <div className="staff-table-wrap">
       <table className="staff-table">
-        <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Objective</th><th>Details</th></tr></thead>
+        <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Target</th><th>Details</th></tr></thead>
         <tbody>
           {logs.map((l) => (
             <tr key={l.id}>
@@ -1055,6 +1325,12 @@ function SessionsTab() {
     await load();
   }
 
+  async function remove(id) {
+    if (!confirm("Delete this session permanently? This can't be undone.")) return;
+    await fetch(`/api/staff/sessions/${id}`, { method: "DELETE" });
+    await load();
+  }
+
   async function viewAttendees(id) {
     if (attendeesFor === id) { setAttendeesFor(null); return; }
     const res = await fetch(`/api/staff/sessions/${id}`);
@@ -1069,7 +1345,7 @@ function SessionsTab() {
     <div>
       <div className="staff-actions" style={{ marginBottom: 16 }}>
         <button className="btn btn-amber btn-sm" onClick={() => setShowForm((v) => !v)}>
-          {showForm ? "Cancelar" : "+ Nueva sesión"}
+          {showForm ? "Cancel" : "+ New session"}
         </button>
       </div>
 
@@ -1078,7 +1354,7 @@ function SessionsTab() {
       <div className="staff-table-wrap">
         <table className="staff-table">
           <thead>
-            <tr><th>Tipo</th><th>Title</th><th>Host</th><th>When</th><th>Status</th><th></th></tr>
+            <tr><th>Type</th><th>Title</th><th>Host</th><th>When</th><th>Status</th><th></th></tr>
           </thead>
           <tbody>
             {sessions.map((s) => (
@@ -1092,10 +1368,13 @@ function SessionsTab() {
                   <td>
                     <div className="staff-actions">
                       <button className="btn btn-ghost btn-sm" onClick={() => viewAttendees(s.id)}>
-                        {attendeesFor === s.id ? "Ocultar" : `Ver (${s.rsvpCount})`}
+                        {attendeesFor === s.id ? "Hide" : `View (${s.rsvpCount})`}
                       </button>
-                      {s.status !== "cancelled" && (
+                      {s.status !== "cancelled" && s.status !== "completed" && (
                         <button className="btn btn-ghost btn-sm" onClick={() => cancel(s.id)}>Cancel</button>
+                      )}
+                      {(s.status === "cancelled" || s.status === "completed") && (
+                        <button className="btn btn-ghost btn-sm" onClick={() => remove(s.id)}>Delete</button>
                       )}
                     </div>
                   </td>
@@ -1105,7 +1384,7 @@ function SessionsTab() {
                     <td colSpan={6}>
                       <div className="answers-box">
                         {attendees.length === 0 ? (
-                          <span style={{ color: "var(--muted)", fontSize: 13 }}>Nobody has signed up yet.</span>
+                          <span style={{ color: "var(--muted)", fontSize: 13 }}>No one has RSVP'd yet.</span>
                         ) : (
                           attendees.map((a, i) => <span key={i} className="mono" style={{ marginRight: 10 }}>@{a}</span>)
                         )}
@@ -1151,7 +1430,7 @@ function NewSessionForm({ onCreate }) {
     <form className="posting-form" onSubmit={submit}>
       <div className="posting-grid">
         <div className="field-sm">
-          <label>Tipo</label>
+          <label>Type</label>
           <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
             <option value="training">Training</option>
             <option value="shift">Shift</option>
@@ -1161,12 +1440,12 @@ function NewSessionForm({ onCreate }) {
         </div>
         <div className="field-sm"><label>Title</label><input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required /></div>
         <div className="field-sm"><label>Host (username)</label><input value={form.hostUsername} onChange={(e) => setForm({ ...form, hostUsername: e.target.value })} required /></div>
-        <div className="field-sm"><label>Co-hosts (separated by commas)</label><input value={form.coHostsText} onChange={(e) => setForm({ ...form, coHostsText: e.target.value })} /></div>
-        <div className="field-sm"><label>Date and time</label><input type="datetime-local" value={form.startsAt} onChange={(e) => setForm({ ...form, startsAt: e.target.value })} required /></div>
+        <div className="field-sm"><label>Co-hosts (separados por coma)</label><input value={form.coHostsText} onChange={(e) => setForm({ ...form, coHostsText: e.target.value })} /></div>
+        <div className="field-sm"><label>Fecha y hora</label><input type="datetime-local" value={form.startsAt} onChange={(e) => setForm({ ...form, startsAt: e.target.value })} required /></div>
         <div className="field-sm"><label>Duration (minutes)</label><input type="number" value={form.durationMinutes} onChange={(e) => setForm({ ...form, durationMinutes: e.target.value })} /></div>
-        <div className="field-sm"><label>Capacity  (empty = unlimited)</label><input type="number" value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} /></div>
+        <div className="field-sm"><label>Capacity (empty = unlimited)</label><input type="number" value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} /></div>
       </div>
-      <button className="btn btn-primary">Create Session</button>
+      <button className="btn btn-primary">Create session</button>
     </form>
   );
 }

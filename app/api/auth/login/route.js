@@ -6,7 +6,7 @@ import { signSession, SESSION_COOKIE } from "@/lib/jwt";
 export async function POST(req) {
   const { username, password } = await req.json();
   if (!username || !password) {
-    return NextResponse.json({ error: "Faltan campos." }, { status: 400 });
+    return NextResponse.json({ error: "Missing fields." }, { status: 400 });
   }
 
   const { data: user } = await supabase
@@ -17,12 +17,12 @@ export async function POST(req) {
     .maybeSingle();
 
   if (!user) {
-    return NextResponse.json({ error: "Usuario o contraseña incorrectos." }, { status: 401 });
+    return NextResponse.json({ error: "Incorrect username or password." }, { status: 401 });
   }
 
   const ok = await bcrypt.compare(password, user.password_hash || "");
   if (!ok) {
-    return NextResponse.json({ error: "Usuario o contraseña incorrectos." }, { status: 401 });
+    return NextResponse.json({ error: "Incorrect username or password." }, { status: 401 });
   }
 
   const token = signSession({ userId: user.id, robloxId: user.roblox_id });

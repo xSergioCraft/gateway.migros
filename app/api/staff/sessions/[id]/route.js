@@ -52,6 +52,25 @@ export async function PATCH(req, { params }) {
   return NextResponse.json({ session: data });
 }
 
+export async function DELETE(req, { params }) {
+  const ctx = await getStaffContext(req);
+  if (!ctx || !levelAtLeast(ctx.level, "manager")) {
+    return NextResponse.json({ error: "Not authorized" }, { status: 403 });
+  }
+
+  const { error } = await supabase.from("sessions").delete().eq("id", params.id);
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  await logAudit(supabase, {
+    actorUsername: ctx.username,
+    actorRobloxId: ctx.robloxId,
+    action: "session_deleted",
+    target: params.id,
+  });
+
+  return NextResponse.json({ success: true });
+}
+
 export async function GET(req, { params }) {
   // Staff detail view: who RSVP'd
   const ctx = await getStaffContext(req);
