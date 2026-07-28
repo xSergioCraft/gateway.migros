@@ -34,3 +34,29 @@ export async function PATCH(req, { params }) {
 
   return NextResponse.json({ success: true });
 }
+
+export async function DELETE(req, { params }) {
+  const ctx = await getStaffContext(req);
+  if (!ctx || !levelAtLeast(ctx.level, "manager")) {
+    return NextResponse.json({ error: "Not authorized" }, { status: 403 });
+  }
+
+  const { data: application } = await supabase
+    .from("applications")
+    .select("job_slug")
+    .eq("id", params.id)
+    .maybeSingle();
+
+  const { error } = await supabase.from("applications").delete().eq("id", params.id);
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  await logAudit(supabase, {
+    actorUsername: ctx.username,
+    actorRobloxId: ctx.robloxId,
+    action: "application_deleted",
+    target: application?.job_slug,
+    details: { applicationId: params.id },
+  });
+
+  return NextResponse.json({ success: true });
+}

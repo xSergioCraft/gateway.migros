@@ -5,11 +5,12 @@ import {
   getUserProfile,
   getAvatarUrl,
   generateVerificationCode,
+  CODE_STYLES,
 } from "@/lib/roblox";
 
 export async function POST(req) {
   try {
-    const { username } = await req.json();
+    const { username, style } = await req.json();
     if (!username) {
       return NextResponse.json({ error: "Enter your Roblox username." }, { status: 400 });
     }
@@ -37,7 +38,7 @@ export async function POST(req) {
       );
     }
 
-    const code = generateVerificationCode();
+    const code = generateVerificationCode(CODE_STYLES.includes(style) ? style : "classic");
     const [profile, avatarUrl] = await Promise.all([
       getUserProfile(robloxId),
       getAvatarUrl(robloxId),

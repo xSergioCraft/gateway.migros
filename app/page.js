@@ -148,13 +148,17 @@ export default function Page() {
 
   async function handleRegisterStart(e) {
     e.preventDefault();
+    await requestCode("classic");
+  }
+
+  async function requestCode(style) {
     setAuthBusy(true);
     setAuthError("");
     try {
       const res = await fetch("/api/auth/register/start", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: registerUsername }),
+        body: JSON.stringify({ username: registerUsername, style }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -255,6 +259,7 @@ export default function Page() {
               setRegisterPassword={setRegisterPassword}
               handleRegisterStart={handleRegisterStart}
               handleRegisterComplete={handleRegisterComplete}
+              requestCode={requestCode}
               handleLogout={handleLogout}
               resetAuthFlow={resetAuthFlow}
             />
@@ -509,7 +514,7 @@ function ProfilePanel({
   loginForm, setLoginForm, handleLogin,
   registerUsername, setRegisterUsername, registerStep, registerData,
   registerPassword, setRegisterPassword, handleRegisterStart, handleRegisterComplete,
-  handleLogout, resetAuthFlow,
+  requestCode, handleLogout, resetAuthFlow,
 }) {
   if (authUser) {
     return (
@@ -585,6 +590,16 @@ function ProfilePanel({
               Paste this code anywhere in your Roblox profile "About" / bio, save it on Roblox, then set your password below and submit.
             </p>
             <div className="code-box">{registerData?.code}</div>
+            <p className="auth-hint" style={{ marginTop: -4 }}>
+              If Roblox flags or strips this when you save your bio, try a different style below — no need to
+              start over.
+            </p>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
+              <button type="button" className="btn btn-ghost btn-sm" disabled={authBusy} onClick={() => requestCode("classic")}>Classic</button>
+              <button type="button" className="btn btn-ghost btn-sm" disabled={authBusy} onClick={() => requestCode("words")}>Word-style</button>
+              <button type="button" className="btn btn-ghost btn-sm" disabled={authBusy} onClick={() => requestCode("sentence")}>Sentence-style</button>
+              <button type="button" className="btn btn-ghost btn-sm" disabled={authBusy} onClick={() => requestCode("emoji")}>With emoji</button>
+            </div>
             <div className="field-sm">
               <label>Choose a password (min. 8 characters)</label>
               <input type="password" required minLength={8} value={registerPassword} onChange={(e) => setRegisterPassword(e.target.value)} />
@@ -629,7 +644,7 @@ function StaffPanel({ staff, onBack, onPostingsChanged }) {
   );
 }
 
-function ApplicationsTab() {
+function ApplicationsTab({ canManage }) {
   const [apps, setApps] = useState(null);
   const [busyId, setBusyId] = useState(null);
   const [openId, setOpenId] = useState(null);
@@ -650,6 +665,22 @@ function ApplicationsTab() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status }),
       });
+      await load();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function remove(id) {
+    if (!confirm("Delete this application permanently? This can't be undone.")) return;
+    setBusyId(id);
+    try {
+      const res = await fetch(`/api/staff/applications/${id}`, { method: "DELETE" });
+      if (!res.ok) {
+        const data = await res.json();
+        alert(data.error || "Couldn't delete this application.");
+        return;
+      }
       await load();
     } finally {
       setBusyId(null);
@@ -690,9 +721,12 @@ function ApplicationsTab() {
                         </div>
                       ))}
                       <div className="staff-actions">
-                        <button className="btn btn-primary btn-sm" disabled={busyId === a.id} onClick={() => setStatus(a.id, "accepted")}>Aceptar</button>
-                        <button className="btn btn-ghost btn-sm" disabled={busyId === a.id} onClick={() => setStatus(a.id, "rejected")}>Rechazar</button>
-                        <button className="btn btn-ghost btn-sm" disabled={busyId === a.id} onClick={() => setStatus(a.id, "pending")}>Marcar pendiente</button>
+                        <button className="btn btn-primary btn-sm" disabled={busyId === a.id} onClick={() => setStatus(a.id, "accepted")}>Accept</button>
+                        <button className="btn btn-ghost btn-sm" disabled={busyId === a.id} onClick={() => setStatus(a.id, "rejected")}>Reject</button>
+                        <button className="btn btn-ghost btn-sm" disabled={busyId === a.id} onClick={() => setStatus(a.id, "pending")}>Mark pending</button>
+                        {canManage && (
+                          <button className="btn btn-ghost btn-sm" disabled={busyId === a.id} onClick={() => remove(a.id)}>Delete</button>
+                        )}
                       </div>
                     </div>
                   </td>
