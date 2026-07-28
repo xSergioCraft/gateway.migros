@@ -212,6 +212,16 @@ button{font-family:inherit;cursor:pointer;}
   font-family:'IBM Plex Mono';font-size:10.5px;font-weight:500;letter-spacing:0.08em;text-transform:uppercase;
   background:rgba(47,143,108,0.12);color:var(--teal);padding:5px 10px;border-radius:6px;white-space:nowrap;
 }
+.status-pill.job-scheduled{background:rgba(226,166,59,0.15);color:var(--amber-deep);}
+.job-countdown-wrap{
+  display:flex;flex-direction:column;align-items:flex-end;gap:2px;
+}
+.job-countdown-label{
+  font-family:'IBM Plex Mono';font-size:9.5px;letter-spacing:0.1em;color:var(--muted);
+}
+.job-countdown-value{
+  font-family:'IBM Plex Mono';font-size:19px;font-weight:700;color:var(--amber-deep);letter-spacing:0.02em;
+}
 .status-pill.in_progress{background:rgba(226,166,59,0.15);color:var(--amber-deep);}
 .status-pill.scheduled{background:rgba(27,42,74,0.1);color:var(--navy);}
 .status-pill.completed{background:rgba(92,100,120,0.15);color:var(--muted);}

@@ -5,11 +5,10 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export async function GET() {
-  const nowIso = new Date().toISOString();
   const { data, error } = await supabase
     .from("job_postings")
     .select("*")
-    .or(`status.eq.open,and(status.eq.scheduled,scheduled_open_at.lte.${nowIso})`)
+    .in("status", ["open", "scheduled"])
     .order("created_at", { ascending: false });
 
   if (error) {

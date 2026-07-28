@@ -357,26 +357,44 @@ function Landing({ postings, onApply }) {
           <p style={{ textAlign: "center", color: "var(--muted)" }}>No open positions right now.</p>
         )}
         {postings.map((job) => (
-          <div className="job-card" key={job.slug}>
-            <div className="job-stub"></div>
-            <div className="job-body">
-              <div className="job-top">
-                <div>
-                  <p className="job-title">{job.title}</p>
-                  <p className="job-dept">{job.dept}</p>
-                </div>
-                <span className="status-pill">OPEN</span>
-              </div>
-              <p className="job-meta">{job.req_count} requirements</p>
-              <div className="job-foot">
-                <span className="job-req">Migros Corporation {job.dept} Department Applications</span>
-                <button className="btn btn-amber" onClick={() => onApply(job.slug)}>View &amp; Apply</button>
-              </div>
-            </div>
-          </div>
+          <JobCard key={job.slug} job={job} onApply={onApply} />
         ))}
       </div>
     </>
+  );
+}
+
+function JobCard({ job, onApply }) {
+  const isFutureScheduled = job.status === "scheduled" && job.scheduled_open_at && new Date(job.scheduled_open_at) > new Date();
+  const countdown = useCountdown(isFutureScheduled ? job.scheduled_open_at : null);
+
+  return (
+    <div className="job-card">
+      <div className="job-stub"></div>
+      <div className="job-body">
+        <div className="job-top">
+          <div>
+            <p className="job-title">{job.title}</p>
+            <p className="job-dept">{job.dept}</p>
+          </div>
+          <span className={"status-pill " + (isFutureScheduled ? "job-scheduled" : "open")}>
+            {isFutureScheduled ? "SCHEDULED" : "OPEN"}
+          </span>
+        </div>
+        <p className="job-meta">{job.req_count} requirements</p>
+        <div className="job-foot">
+          <span className="job-req">Migros Corporation {job.dept} Department Applications</span>
+          {isFutureScheduled ? (
+            <div className="job-countdown-wrap">
+              <span className="job-countdown-label">OPENS IN</span>
+              <span className="job-countdown-value">{countdown}</span>
+            </div>
+          ) : (
+            <button className="btn btn-amber" onClick={() => onApply(job.slug)}>View &amp; Apply</button>
+          )}
+        </div>
+      </div>
+    </div>
   );
 }
 
@@ -1294,9 +1312,17 @@ function useCountdown(targetIso) {
   return text;
 }
 
+function toLocalDatetimeInput(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 function MaintenanceTab() {
   const [settings, setSettings] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState({ scheduledStart: "", scheduledEnd: "", message: "" });
   const countdown = useCountdown(settings?.scheduled_end);
 
   useEffect(() => { load(); }, []);
@@ -1305,6 +1331,11 @@ function MaintenanceTab() {
     const res = await fetch("/api/staff/maintenance");
     const data = await res.json();
     setSettings(data.settings);
+    setForm({
+      scheduledStart: toLocalDatetimeInput(data.settings?.scheduled_start),
+      scheduledEnd: toLocalDatetimeInput(data.settings?.scheduled_end),
+      message: data.settings?.message || "",
+    });
   }
 
   async function save(partial) {
@@ -1318,14 +1349,29 @@ function MaintenanceTab() {
       const data = await res.json();
       if (!res.ok) { alert(data.error || "Couldn't save."); return; }
       setSettings(data.settings);
+      setForm({
+        scheduledStart: toLocalDatetimeInput(data.settings?.scheduled_start),
+        scheduledEnd: toLocalDatetimeInput(data.settings?.scheduled_end),
+        message: data.settings?.message || "",
+      });
     } finally {
       setSaving(false);
     }
   }
 
+  function saveSchedule() {
+    // datetime-local values (e.g. "2026-08-01T15:00") have no timezone info,
+    // so `new Date(...)` correctly interprets them as the browser's local
+    // time before converting to the UTC instant that actually gets stored.
+    save({
+      scheduledStart: form.scheduledStart ? new Date(form.scheduledStart).toISOString() : null,
+      scheduledEnd: form.scheduledEnd ? new Date(form.scheduledEnd).toISOString() : null,
+      message: form.message,
+    });
+  }
+
   if (!settings) return <p className="auth-hint">Loading...</p>;
 
-  const toLocalInput = (iso) => (iso ? new Date(iso).toISOString().slice(0, 16) : "");
   const isActive = settings.enabled || (settings.scheduled_start && new Date(settings.scheduled_start) <= new Date());
 
   return (
@@ -1356,16 +1402,16 @@ function MaintenanceTab() {
           <label>Schedule start (optional)</label>
           <input
             type="datetime-local"
-            defaultValue={toLocalInput(settings.scheduled_start)}
-            onBlur={(e) => save({ scheduledStart: e.target.value || null })}
+            value={form.scheduledStart}
+            onChange={(e) => setForm({ ...form, scheduledStart: e.target.value })}
           />
         </div>
         <div className="field-sm">
           <label>Schedule auto-off (optional)</label>
           <input
             type="datetime-local"
-            defaultValue={toLocalInput(settings.scheduled_end)}
-            onBlur={(e) => save({ scheduledEnd: e.target.value || null })}
+            value={form.scheduledEnd}
+            onChange={(e) => setForm({ ...form, scheduledEnd: e.target.value })}
           />
         </div>
       </div>
@@ -1373,15 +1419,20 @@ function MaintenanceTab() {
       <div className="field-sm">
         <label>Message shown to visitors</label>
         <textarea
-          defaultValue={settings.message}
+          value={form.message}
           rows={3}
-          onBlur={(e) => save({ message: e.target.value })}
+          onChange={(e) => setForm({ ...form, message: e.target.value })}
         />
       </div>
 
-      <p className="auth-hint">
-        Changes to the schedule/message save automatically when you click away from the field.
-        Staff members are never blocked by the overlay, so you can always get back in to turn this off.
+      <button className="btn btn-primary btn-sm" onClick={saveSchedule} disabled={saving}>
+        {saving ? "Saving..." : "Save schedule & message"}
+      </button>
+
+      <p className="auth-hint" style={{ marginTop: 12 }}>
+        Times above are shown and entered in <b>your browser's local time</b> — they're converted automatically
+        under the hood. Staff members are never blocked by the overlay, so you can always get back in to turn
+        this off.
       </p>
     </div>
   );
