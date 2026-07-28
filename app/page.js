@@ -54,11 +54,22 @@ export default function Page() {
   const [registerData, setRegisterData] = useState(null);
   const [registerPassword, setRegisterPassword] = useState("");
 
+  const [maintenance, setMaintenance] = useState(null);
+
   useEffect(() => {
     fetchMe();
     fetchPostings();
     fetchSessions();
+    fetchMaintenance();
+    const id = setInterval(fetchMaintenance, 30000); // re-check periodically in case staff flips it while someone's browsing
+    return () => clearInterval(id);
   }, []);
+
+  async function fetchMaintenance() {
+    const res = await fetch("/api/maintenance");
+    const data = await res.json();
+    setMaintenance(data);
+  }
 
   async function fetchSessions() {
     const res = await fetch("/api/sessions");
@@ -70,7 +81,7 @@ export default function Page() {
     const res = await fetch(`/api/sessions/${id}`, { method: "POST" });
     const data = await res.json();
     if (!res.ok) {
-      alert(data.error || "No se pudo actualizar tu RSVP.");
+      alert(data.error || "Couldn't update your notification signup.");
       return;
     }
     await fetchSessions();
@@ -267,7 +278,11 @@ export default function Page() {
         </div>
       </div>
 
-      {view === "landing" && <Landing postings={postings} onApply={openApply} />}
+      {maintenance?.active && !staff ? (
+        <MaintenanceOverlay message={maintenance.message} countdownTo={maintenance.countdownTo} />
+      ) : (
+        <>
+          {view === "landing" && <Landing postings={postings} onApply={openApply} />}
 
       {view === "apply" && posting && (
         <Apply
@@ -296,6 +311,8 @@ export default function Page() {
       {view === "staff" && staff && (
         <StaffPanel staff={staff} onBack={() => setView("landing")} onPostingsChanged={fetchPostings} />
       )}
+        </>
+      )}
 
       <footer>
         Migros Corporation is a Roblox group and is not affiliated with, endorsed by, or connected to Migros Ticaret A.Ş. or any real retail company.
@@ -303,6 +320,29 @@ export default function Page() {
     </>
   );
 }
+
+function MaintenanceOverlay({ message, countdownTo }) {
+  const countdown = useCountdown(countdownTo);
+  return (
+    <div className="maintenance-overlay">
+      <div className="maintenance-glow maintenance-glow-1"></div>
+      <div className="maintenance-glow maintenance-glow-2"></div>
+      <div className="maintenance-content">
+        <div className="maintenance-mark">M</div>
+        <div className="maintenance-brand">MIGROS CORPORATION</div>
+        <h1 className="maintenance-title">Under maintenance</h1>
+        <p className="maintenance-message">{message}</p>
+        {countdown && (
+          <>
+            <div className="maintenance-countdown-label">BACK ONLINE IN</div>
+            <div className="maintenance-countdown">{countdown}</div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 
 function Landing({ postings, onApply }) {
   return (
@@ -544,6 +584,8 @@ function ProfilePanel({
             )}
           </div>
 
+          <DiscordLinkField initial={authUser.discordUserId} />
+
           <button className="btn btn-ghost btn-block btn-sm" style={{ marginTop: 16 }} onClick={handleLogout}>
             Log out
           </button>
@@ -614,6 +656,59 @@ function ProfilePanel({
 
 /* =========================== STAFF PANEL =========================== */
 
+function DiscordLinkField({ initial }) {
+  const [value, setValue] = useState(initial || "");
+  const [status, setStatus] = useState(""); // "", "saving", "saved", "error"
+  const [error, setError] = useState("");
+
+  async function save() {
+    setStatus("saving");
+    setError("");
+    try {
+      const res = await fetch("/api/account/discord-id", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ discordUserId: value.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Couldn't save.");
+        setStatus("error");
+        return;
+      }
+      setStatus("saved");
+    } catch {
+      setStatus("error");
+      setError("Network error.");
+    }
+  }
+
+  return (
+    <div className="app-list">
+      <h4>Discord notifications</h4>
+      <p className="auth-hint" style={{ marginTop: -2 }}>
+        Add your Discord User ID to get DM'd when a session you signed up for starts, ends, gets cancelled, or
+        rescheduled. In Discord: Settings → Advanced → enable Developer Mode, then right-click your own profile →
+        Copy User ID.
+      </p>
+      <div style={{ display: "flex", gap: 8 }}>
+        <input
+          style={{ flex: 1 }}
+          placeholder="e.g. 123456789012345678"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+        />
+        <button className="btn btn-ghost btn-sm" onClick={save} disabled={status === "saving"}>
+          {status === "saving" ? "Saving..." : "Save"}
+        </button>
+      </div>
+      {status === "saved" && <p className="auth-hint" style={{ color: "var(--teal)" }}>Saved.</p>}
+      {status === "error" && <div className="auth-error">{error}</div>}
+    </div>
+  );
+}
+
+
 function StaffPanel({ staff, onBack, onPostingsChanged }) {
   const canManage = staff.level === "manager" || staff.level === "admin";
   const canAdmin = staff.level === "admin";
@@ -632,6 +727,7 @@ function StaffPanel({ staff, onBack, onPostingsChanged }) {
         {canManage && <button className={"staff-tab" + (tab === "postings" ? " active" : "")} onClick={() => setTab("postings")}>Forms</button>}
         {canManage && <button className={"staff-tab" + (tab === "sessions" ? " active" : "")} onClick={() => setTab("sessions")}>Sessions</button>}
         {canAdmin && <button className={"staff-tab" + (tab === "whitelist" ? " active" : "")} onClick={() => setTab("whitelist")}>Whitelist</button>}
+        {canAdmin && <button className={"staff-tab" + (tab === "maintenance" ? " active" : "")} onClick={() => setTab("maintenance")}>Maintenance</button>}
         <button className={"staff-tab" + (tab === "logs" ? " active" : "")} onClick={() => setTab("logs")}>Logs</button>
       </div>
 
@@ -639,6 +735,7 @@ function StaffPanel({ staff, onBack, onPostingsChanged }) {
       {tab === "postings" && canManage && <PostingsTab onPostingsChanged={onPostingsChanged} />}
       {tab === "sessions" && canManage && <SessionsTab />}
       {tab === "whitelist" && canAdmin && <WhitelistTab />}
+      {tab === "maintenance" && canAdmin && <MaintenanceTab />}
       {tab === "logs" && <LogsTab />}
     </div>
   );
@@ -1175,6 +1272,122 @@ function PostingForm({ initial, onSubmit, submitLabel, onCancel }) {
   );
 }
 
+function useCountdown(targetIso) {
+  const [text, setText] = useState("");
+  useEffect(() => {
+    if (!targetIso) { setText(""); return; }
+    function tick() {
+      const diff = new Date(targetIso).getTime() - Date.now();
+      if (diff <= 0) { setText("00:00:00"); return; }
+      const totalSeconds = Math.floor(diff / 1000);
+      const days = Math.floor(totalSeconds / 86400);
+      const hours = Math.floor((totalSeconds % 86400) / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
+      const pad = (n) => String(n).padStart(2, "0");
+      setText((days > 0 ? days + "d " : "") + `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`);
+    }
+    tick();
+    const id = setInterval(tick, 1000);
+    return () => clearInterval(id);
+  }, [targetIso]);
+  return text;
+}
+
+function MaintenanceTab() {
+  const [settings, setSettings] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const countdown = useCountdown(settings?.scheduled_end);
+
+  useEffect(() => { load(); }, []);
+
+  async function load() {
+    const res = await fetch("/api/staff/maintenance");
+    const data = await res.json();
+    setSettings(data.settings);
+  }
+
+  async function save(partial) {
+    setSaving(true);
+    try {
+      const res = await fetch("/api/staff/maintenance", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(partial),
+      });
+      const data = await res.json();
+      if (!res.ok) { alert(data.error || "Couldn't save."); return; }
+      setSettings(data.settings);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!settings) return <p className="auth-hint">Loading...</p>;
+
+  const toLocalInput = (iso) => (iso ? new Date(iso).toISOString().slice(0, 16) : "");
+  const isActive = settings.enabled || (settings.scheduled_start && new Date(settings.scheduled_start) <= new Date());
+
+  return (
+    <div className="posting-form">
+      <div className={"eligibility " + (isActive ? "pending" : "ok")} style={{ marginBottom: 18 }}>
+        {isActive ? "⚠ Maintenance is currently ON — the site is showing the overlay to visitors." : "✓ Site is live — maintenance is off."}
+      </div>
+
+      {settings.scheduled_end && (
+        <p className="auth-hint">Countdown to auto-off shown to visitors right now: <b className="mono">{countdown}</b></p>
+      )}
+
+      <div className="field-sm" style={{ marginBottom: 18 }}>
+        <label>
+          <input
+            type="checkbox"
+            checked={settings.enabled}
+            onChange={(e) => save({ enabled: e.target.checked })}
+            disabled={saving}
+            style={{ marginRight: 8 }}
+          />
+          Turn maintenance ON right now
+        </label>
+      </div>
+
+      <div className="posting-grid">
+        <div className="field-sm">
+          <label>Schedule start (optional)</label>
+          <input
+            type="datetime-local"
+            defaultValue={toLocalInput(settings.scheduled_start)}
+            onBlur={(e) => save({ scheduledStart: e.target.value || null })}
+          />
+        </div>
+        <div className="field-sm">
+          <label>Schedule auto-off (optional)</label>
+          <input
+            type="datetime-local"
+            defaultValue={toLocalInput(settings.scheduled_end)}
+            onBlur={(e) => save({ scheduledEnd: e.target.value || null })}
+          />
+        </div>
+      </div>
+
+      <div className="field-sm">
+        <label>Message shown to visitors</label>
+        <textarea
+          defaultValue={settings.message}
+          rows={3}
+          onBlur={(e) => save({ message: e.target.value })}
+        />
+      </div>
+
+      <p className="auth-hint">
+        Changes to the schedule/message save automatically when you click away from the field.
+        Staff members are never blocked by the overlay, so you can always get back in to turn this off.
+      </p>
+    </div>
+  );
+}
+
+
 function WhitelistTab() {
   const [entries, setEntries] = useState(null);
   const [form, setForm] = useState({ matchType: "role", matchValue: "", permissionLevel: "reviewer" });
@@ -1372,10 +1585,10 @@ function SessionCard({ s, authUser, onToggleRsvp, openProfile, readOnly }) {
                 disabled={full}
                 onClick={() => onToggleRsvp(s.id)}
               >
-                {s.iAmGoing ? "Cancel RSVP" : full ? "Full" : "RSVP"}
+                {s.iAmGoing ? "Cancel Notify" : full ? "Full" : "Notify Me"}
               </button>
             ) : (
-              <button className="btn btn-ghost btn-sm" onClick={openProfile}>Sign in to RSVP</button>
+              <button className="btn btn-ghost btn-sm" onClick={openProfile}>Sign in to get notified</button>
             )
           )}
         </div>
@@ -1476,7 +1689,7 @@ function SessionsTab() {
                     <td colSpan={6}>
                       <div className="answers-box">
                         {attendees.length === 0 ? (
-                          <span style={{ color: "var(--muted)", fontSize: 13 }}>No one has RSVP'd yet.</span>
+                          <span style={{ color: "var(--muted)", fontSize: 13 }}>No one has signed up for notifications yet.</span>
                         ) : (
                           attendees.map((a, i) => <span key={i} className="mono" style={{ marginRight: 10 }}>@{a}</span>)
                         )}

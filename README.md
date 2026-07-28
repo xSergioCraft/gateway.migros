@@ -233,3 +233,75 @@ a posting that already exists. For now, that has to be done directly in
 Supabase's Table Editor (`job_postings` → `page_images` column, a JSON object
 like `{"0": "https://...", "1": "https://...", "final": "https://..."}`). Say
 the word if you want a proper "Edit posting" screen added to the Staff panel.
+
+## 10. Maintenance mode
+
+Run the migration first: Supabase → SQL Editor → paste
+`schema_maintenance_and_notify.sql` → Run. This also sets up everything
+needed for section 11 (Discord DM notifications) below, in the same file.
+
+In the Staff panel, **Admin-only** members get a **"Maintenance"** tab with:
+
+- A checkbox to turn maintenance **ON right now**.
+- Optional **schedule start / auto-off** date-times.
+- A custom **message** shown to visitors.
+
+Whenever maintenance is active (turned on manually, or because a scheduled
+start time has passed and no end time has passed yet), every visitor sees a
+full-screen overlay — dark background, orange glow accents, the Migros
+Corporation mark, your message, and a big countdown if you set an auto-off
+time. **Staff members are never blocked by it**, so an admin can always get
+back in to turn it off, even if it's already showing to everyone else.
+
+## 11. Discord DM notifications for sessions
+
+"RSVP" is now called **"Notify Me"** throughout the schedule board. When
+someone clicks it, and they've linked a Discord User ID (see below), they get
+DMed automatically:
+
+- **Right when they sign up** ("You're signed up for X").
+- **When the session starts** and **when it ends** (detected automatically —
+  no staff action needed).
+- **If staff cancels it**, or **reschedules it to a later time**.
+
+None of this spams — each of those only fires once per actual change.
+
+### 11.1 How someone links their Discord ID
+
+There's no OAuth for this (that's a much bigger project) — it's self-reported.
+In the **profile panel** (click your avatar while logged in), there's a
+"Discord notifications" field. To find their own ID: in Discord, **Settings →
+Advanced → enable Developer Mode**, then right-click their own profile picture
+→ **Copy User ID**, and paste it in.
+
+*Trade-off to be aware of:* since this isn't verified, someone could type in
+someone else's Discord ID and that other person would get their DMs instead.
+Low-stakes for a schedule reminder bot, but worth knowing. A verified version
+of this (similar to the Roblox bio-code check) is possible later if it becomes
+an issue.
+
+### 11.2 Setting up the BotGhost side
+
+This needs a **second** recurring event in BotGhost (separate from the
+schedule board one from section 7), polling a different endpoint:
+
+1. New Custom Event, recurring — poll **every 1-2 minutes** (this one should
+   run more often than the schedule board, so DMs go out promptly).
+2. **Send an API Request**:
+   - `GET https://YOUR-SITE.vercel.app/api/external/notifications?key=YOUR_EXTERNAL_API_KEY`
+   - Name it e.g. `notifycheck`.
+3. For **each** of the 3 slots the response contains (`notification1`,
+   `notification2`, `notification3`), add a condition block: *if*
+   `{notifycheck.response.notification1.discordUserId}` is **not empty**,
+   then add a **"Send a Direct Message"** action targeting
+   `{notifycheck.response.notification1.discordUserId}` with content
+   `{notifycheck.response.notification1.message}`. Repeat for slots 2 and 3.
+
+**Why only 3 at a time:** BotGhost's builder doesn't have a reliable way to
+loop over a list of unknown length (we ran into this same limitation with the
+schedule board back in section 7). Flattening to a handful of numbered slots
+is the workaround. Polling every 1-2 minutes keeps the queue from backing up
+under normal load — if your community is very large and this isn't fast
+enough, raising `BATCH_SIZE` in `app/api/external/notifications/route.js`
+(currently 3) and testing whether BotGhost can chain more slots is the next
+lever to pull.

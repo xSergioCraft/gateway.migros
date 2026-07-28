@@ -33,6 +33,7 @@ export async function GET(req) {
       avatarUrl,
       role: role || "Not in group",
       applications: applications || [],
+      discordUserId: user.discord_user_id || "",
     },
   });
 }

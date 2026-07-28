@@ -3,6 +3,7 @@ import { supabase } from "@/lib/supabase";
 import { getStaffContext } from "@/lib/staffAuth";
 import { levelAtLeast } from "@/lib/permissions";
 import { logAudit } from "@/lib/audit";
+import { enqueueForSessionSubscribers } from "@/lib/notify";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +12,8 @@ export async function PATCH(req, { params }) {
   if (!ctx || !levelAtLeast(ctx.level, "manager")) {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
+
+  const { data: before } = await supabase.from("sessions").select("*").eq("id", params.id).maybeSingle();
 
   const body = await req.json();
   const updates = { updated_at: new Date().toISOString() };
@@ -40,6 +43,26 @@ export async function PATCH(req, { params }) {
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  if (action === "session_cancelled" && before && !before.cancelled) {
+    await enqueueForSessionSubscribers(
+      supabase,
+      params.id,
+      `❌ **${data.title}** has been cancelled. Sorry for the short notice!`
+    );
+  } else if (
+    action === "session_edited" &&
+    before &&
+    body.startsAt &&
+    new Date(body.startsAt).getTime() > new Date(before.starts_at).getTime()
+  ) {
+    const when = new Date(data.starts_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
+    await enqueueForSessionSubscribers(
+      supabase,
+      params.id,
+      `⏰ **${data.title}** has been rescheduled. New time: ${when}.`
+    );
+  }
 
   await logAudit(supabase, {
     actorUsername: ctx.username,
