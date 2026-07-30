@@ -776,11 +776,16 @@ function ApplicationsTab({ canManage }) {
   async function setStatus(id, status) {
     setBusyId(id);
     try {
-      await fetch(`/api/staff/applications/${id}`, {
+      const res = await fetch(`/api/staff/applications/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ status, note: notes[id] || "" }),
       });
+      const data = await res.json();
+      if (!res.ok) {
+        alert("Couldn't update status: " + (data.error || "unknown error"));
+        return;
+      }
       await load();
     } finally {
       setBusyId(null);
@@ -891,11 +896,16 @@ function PostingsTab({ onPostingsChanged }) {
   }
 
   async function act(slug, action, scheduledOpenAt) {
-    await fetch(`/api/staff/postings/${slug}`, {
+    const res = await fetch(`/api/staff/postings/${slug}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action, scheduledOpenAt }),
     });
+    const data = await res.json();
+    if (!res.ok) {
+      alert("Couldn't update this form: " + (data.error || "unknown error"));
+      return;
+    }
     await load();
     onPostingsChanged?.();
   }
@@ -1474,17 +1484,27 @@ function WhitelistTab() {
 
   async function add(e) {
     e.preventDefault();
-    await fetch("/api/staff/whitelist", {
+    const res = await fetch("/api/staff/whitelist", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(form),
     });
+    const data = await res.json();
+    if (!res.ok) {
+      alert("Couldn't add entry: " + (data.error || "unknown error"));
+      return;
+    }
     setForm({ ...form, matchValue: "" });
     await load();
   }
 
   async function remove(id) {
-    await fetch(`/api/staff/whitelist/${id}`, { method: "DELETE" });
+    const res = await fetch(`/api/staff/whitelist/${id}`, { method: "DELETE" });
+    if (!res.ok) {
+      const data = await res.json();
+      alert("Couldn't remove entry: " + (data.error || "unknown error"));
+      return;
+    }
     await load();
   }
 
@@ -1684,27 +1704,42 @@ function SessionsTab() {
   }
 
   async function handleCreate(payload) {
-    await fetch("/api/staff/sessions", {
+    const res = await fetch("/api/staff/sessions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
+    const data = await res.json();
+    if (!res.ok) {
+      alert("Couldn't create session: " + (data.error || "unknown error"));
+      return;
+    }
     setShowForm(false);
     await load();
   }
 
   async function cancel(id) {
-    await fetch(`/api/staff/sessions/${id}`, {
+    const res = await fetch(`/api/staff/sessions/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ action: "cancel" }),
     });
+    if (!res.ok) {
+      const data = await res.json();
+      alert("Couldn't cancel session: " + (data.error || "unknown error"));
+      return;
+    }
     await load();
   }
 
   async function remove(id) {
     if (!confirm("Delete this session permanently? This can't be undone.")) return;
-    await fetch(`/api/staff/sessions/${id}`, { method: "DELETE" });
+    const res = await fetch(`/api/staff/sessions/${id}`, { method: "DELETE" });
+    if (!res.ok) {
+      const data = await res.json();
+      alert("Couldn't delete session: " + (data.error || "unknown error"));
+      return;
+    }
     await load();
   }
 
