@@ -3,6 +3,8 @@ import { supabase } from "@/lib/supabase";
 import { getStaffContext } from "@/lib/staffAuth";
 import { logAudit } from "@/lib/audit";
 import { levelAtLeast } from "@/lib/permissions";
+import { enqueueNotification } from "@/lib/notify";
+import { buildDecisionMessage } from "@/lib/messageTemplates";
 
 export async function PATCH(req, { params }) {
   const ctx = await getStaffContext(req);
@@ -10,26 +12,44 @@ export async function PATCH(req, { params }) {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
 
-  const { status } = await req.json();
+  const { status, note } = await req.json();
   if (!["pending", "accepted", "rejected"].includes(status)) {
     return NextResponse.json({ error: "Invalid status" }, { status: 400 });
   }
 
+  const updates = { status };
+  if (status === "accepted" || status === "rejected") {
+    updates.staff_note = note || null;
+    updates.decided_by = ctx.username;
+    updates.decided_at = new Date().toISOString();
+  }
+
   const { data: application, error } = await supabase
     .from("applications")
-    .update({ status })
+    .update(updates)
     .eq("id", params.id)
-    .select()
+    .select("*, users(discord_user_id)")
     .maybeSingle();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  if ((status === "accepted" || status === "rejected") && application?.users?.discord_user_id) {
+    const { data: posting } = await supabase
+      .from("job_postings")
+      .select("title")
+      .eq("slug", application.job_slug)
+      .maybeSingle();
+
+    const message = buildDecisionMessage(status, { title: posting?.title, note });
+    await enqueueNotification(supabase, application.users.discord_user_id, message);
+  }
 
   await logAudit(supabase, {
     actorUsername: ctx.username,
     actorRobloxId: ctx.robloxId,
     action: "application_status_changed",
     target: application?.job_slug,
-    details: { applicationId: params.id, newStatus: status },
+    details: { applicationId: params.id, newStatus: status, note: note || undefined },
   });
 
   return NextResponse.json({ success: true });

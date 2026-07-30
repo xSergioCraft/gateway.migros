@@ -763,6 +763,7 @@ function ApplicationsTab({ canManage }) {
   const [apps, setApps] = useState(null);
   const [busyId, setBusyId] = useState(null);
   const [openId, setOpenId] = useState(null);
+  const [notes, setNotes] = useState({}); // applicationId -> draft note text
 
   useEffect(() => { load(); }, []);
 
@@ -778,7 +779,7 @@ function ApplicationsTab({ canManage }) {
       await fetch(`/api/staff/applications/${id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ status }),
+        body: JSON.stringify({ status, note: notes[id] || "" }),
       });
       await load();
     } finally {
@@ -835,6 +836,26 @@ function ApplicationsTab({ canManage }) {
                           <div className="answer-v">{val}</div>
                         </div>
                       ))}
+
+                      {a.staff_note && (
+                        <div className="answer-item">
+                          <div className="answer-q">EXISTING NOTE (from @{a.decided_by || "?"})</div>
+                          <div className="answer-v">{a.staff_note}</div>
+                        </div>
+                      )}
+
+                      {(a.status === "pending" || canManage) && (
+                        <div className="field-sm">
+                          <label>Note to include in the accept/reject DM (optional)</label>
+                          <textarea
+                            rows={2}
+                            placeholder="e.g. Great answers, welcome aboard! / Please reapply after gaining more experience."
+                            value={notes[a.id] ?? a.staff_note ?? ""}
+                            onChange={(e) => setNotes({ ...notes, [a.id]: e.target.value })}
+                          />
+                        </div>
+                      )}
+
                       <div className="staff-actions">
                         <button className="btn btn-primary btn-sm" disabled={busyId === a.id} onClick={() => setStatus(a.id, "accepted")}>Accept</button>
                         <button className="btn btn-ghost btn-sm" disabled={busyId === a.id} onClick={() => setStatus(a.id, "rejected")}>Reject</button>
