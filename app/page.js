@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, Fragment } from "react";
+import { LOA_INTRO, LOA_REQUIREMENTS } from "@/lib/loaPolicy";
 
 function sentenceCount(txt) {
   return (txt.match(/[.!?]+(\s|$)/g) || []).length;
@@ -243,6 +244,9 @@ export default function Page() {
           <button className="btn btn-ghost btn-sm" onClick={() => setView("sessions")}>
             Schedule
           </button>
+          <button className="btn btn-ghost btn-sm" onClick={() => setView("loa")}>
+            LOA
+          </button>
           {staff && (
             <button className="btn btn-ghost btn-sm" onClick={() => setView("staff")}>
               Staff panel
@@ -305,6 +309,15 @@ export default function Page() {
           onToggleRsvp={toggleRsvp}
           openProfile={() => { setProfileOpen(true); setAuthTab("login"); }}
           onBack={() => setView("landing")}
+        />
+      )}
+
+      {view === "loa" && (
+        <LoaPage
+          authUser={authUser}
+          openProfile={() => { setProfileOpen(true); setAuthTab("login"); }}
+          onBack={() => setView("landing")}
+          onSubmitted={fetchMe}
         />
       )}
 
@@ -602,6 +615,20 @@ function ProfilePanel({
             )}
           </div>
 
+          <div className="app-list">
+            <h4>LOA status</h4>
+            {authUser.loaRequests?.length ? (
+              authUser.loaRequests.map((l) => (
+                <div className="app-row" key={l.id}>
+                  <span>{l.start_date} → {l.end_date}</span>
+                  <span className={"status-chip " + l.status}>{l.status}</span>
+                </div>
+              ))
+            ) : (
+              <div className="app-row"><span style={{ color: "var(--muted)" }}>No LOA requests yet</span></div>
+            )}
+          </div>
+
           <DiscordLinkField initial={authUser.discordUserId} />
 
           <button className="btn btn-ghost btn-block btn-sm" style={{ marginTop: 16 }} onClick={handleLogout}>
@@ -742,6 +769,7 @@ function StaffPanel({ staff, onBack, onPostingsChanged }) {
 
       <div className="staff-tabs">
         <button className={"staff-tab" + (tab === "applications" ? " active" : "")} onClick={() => setTab("applications")}>Applications</button>
+        <button className={"staff-tab" + (tab === "loa" ? " active" : "")} onClick={() => setTab("loa")}>LOA</button>
         {canManage && <button className={"staff-tab" + (tab === "postings" ? " active" : "")} onClick={() => setTab("postings")}>Forms</button>}
         {canManage && <button className={"staff-tab" + (tab === "sessions" ? " active" : "")} onClick={() => setTab("sessions")}>Sessions</button>}
         {canAdmin && <button className={"staff-tab" + (tab === "whitelist" ? " active" : "")} onClick={() => setTab("whitelist")}>Whitelist</button>}
@@ -750,6 +778,7 @@ function StaffPanel({ staff, onBack, onPostingsChanged }) {
       </div>
 
       {tab === "applications" && <ApplicationsTab canManage={canManage} />}
+      {tab === "loa" && <LoaTab canManage={canManage} />}
       {tab === "postings" && canManage && <PostingsTab onPostingsChanged={onPostingsChanged} />}
       {tab === "sessions" && canManage && <SessionsTab />}
       {tab === "whitelist" && canAdmin && <WhitelistTab />}
@@ -867,6 +896,127 @@ function ApplicationsTab({ canManage }) {
                         <button className="btn btn-ghost btn-sm" disabled={busyId === a.id} onClick={() => setStatus(a.id, "pending")}>Mark pending</button>
                         {canManage && (
                           <button className="btn btn-ghost btn-sm" disabled={busyId === a.id} onClick={() => remove(a.id)}>Delete</button>
+                        )}
+                      </div>
+                    </div>
+                  </td>
+                </tr>
+              )}
+            </Fragment>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function LoaTab({ canManage }) {
+  const [items, setItems] = useState(null);
+  const [busyId, setBusyId] = useState(null);
+  const [openId, setOpenId] = useState(null);
+  const [notes, setNotes] = useState({});
+
+  useEffect(() => { load(); }, []);
+
+  async function load() {
+    const res = await fetch("/api/staff/loa");
+    const data = await res.json();
+    setItems(data.loaRequests || []);
+  }
+
+  async function setStatus(id, status) {
+    setBusyId(id);
+    try {
+      const res = await fetch(`/api/staff/loa/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status, note: notes[id] || "" }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        alert("Couldn't update status: " + (data.error || "unknown error"));
+        return;
+      }
+      await load();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  async function remove(id) {
+    if (!confirm("Delete this LOA request permanently? This can't be undone.")) return;
+    setBusyId(id);
+    try {
+      const res = await fetch(`/api/staff/loa/${id}`, { method: "DELETE" });
+      if (!res.ok) {
+        const data = await res.json();
+        alert(data.error || "Couldn't delete this request.");
+        return;
+      }
+      await load();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  if (items === null) return <p className="auth-hint">Loading...</p>;
+  if (items.length === 0) return <p className="auth-hint">No LOA requests yet.</p>;
+
+  return (
+    <div className="staff-table-wrap">
+      <table className="staff-table">
+        <thead>
+          <tr><th>Requester</th><th>Rank</th><th>Dates</th><th>Status</th><th>Submitted</th><th></th></tr>
+        </thead>
+        <tbody>
+          {items.map((l) => (
+            <Fragment key={l.id}>
+              <tr>
+                <td>@{l.users?.roblox_username || "?"}</td>
+                <td>{l.rank_at_time}</td>
+                <td>{l.start_date} → {l.end_date}</td>
+                <td><span className={"status-chip " + l.status}>{l.status}</span></td>
+                <td>{new Date(l.submitted_at).toLocaleString()}</td>
+                <td>
+                  <button className="btn btn-ghost btn-sm" onClick={() => setOpenId(openId === l.id ? null : l.id)}>
+                    {openId === l.id ? "Hide" : "View"}
+                  </button>
+                </td>
+              </tr>
+              {openId === l.id && (
+                <tr>
+                  <td colSpan={6}>
+                    <div className="answers-box">
+                      <div className="answer-item">
+                        <div className="answer-q">REASON</div>
+                        <div className="answer-v">{l.reason}</div>
+                      </div>
+
+                      {l.staff_note && (
+                        <div className="answer-item">
+                          <div className="answer-q">EXISTING NOTE (from @{l.decided_by || "?"})</div>
+                          <div className="answer-v">{l.staff_note}</div>
+                        </div>
+                      )}
+
+                      {(l.status === "pending" || canManage) && (
+                        <div className="field-sm">
+                          <label>Note to include in the accept/reject DM (optional)</label>
+                          <textarea
+                            rows={2}
+                            placeholder="e.g. Approved, enjoy your break! / Please give more notice next time."
+                            value={notes[l.id] ?? l.staff_note ?? ""}
+                            onChange={(e) => setNotes({ ...notes, [l.id]: e.target.value })}
+                          />
+                        </div>
+                      )}
+
+                      <div className="staff-actions">
+                        <button className="btn btn-primary btn-sm" disabled={busyId === l.id} onClick={() => setStatus(l.id, "accepted")}>Accept</button>
+                        <button className="btn btn-ghost btn-sm" disabled={busyId === l.id} onClick={() => setStatus(l.id, "rejected")}>Reject</button>
+                        <button className="btn btn-ghost btn-sm" disabled={busyId === l.id} onClick={() => setStatus(l.id, "pending")}>Mark pending</button>
+                        {canManage && (
+                          <button className="btn btn-ghost btn-sm" disabled={busyId === l.id} onClick={() => remove(l.id)}>Delete</button>
                         )}
                       </div>
                     </div>
@@ -1610,6 +1760,90 @@ function formatWhen(s) {
     return `${dateStr}, ${timeStr}`;
   }
   return `${dateStr}, ${timeStr}`;
+}
+
+function LoaPage({ authUser, openProfile, onBack, onSubmitted }) {
+  const [form, setForm] = useState({ startDate: "", endDate: "", reason: "" });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      const res = await fetch("/api/loa", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(form),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Couldn't submit your request.");
+        return;
+      }
+      setSubmitted(true);
+      setForm({ startDate: "", endDate: "", reason: "" });
+      await onSubmitted?.();
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="staff-wrap">
+      <button className="back-link" onClick={onBack}>&larr; Back to careers</button>
+      <h1 className="role-title">Leave of Absence</h1>
+      <p className="auth-hint" style={{ marginBottom: 20 }}>{LOA_INTRO}</p>
+
+      <div className="role-block">
+        <h3>Requirements</h3>
+        <ul>{LOA_REQUIREMENTS.map((r, i) => <li key={i}>{r}</li>)}</ul>
+      </div>
+
+      <div className="form-card" style={{ position: "static", maxWidth: 520 }}>
+        <div className="form-card-head">
+          <h2>Request an LOA</h2>
+          <p>Tell us when you'll be away and why.</p>
+        </div>
+        <div className="form-card-body">
+          {!authUser ? (
+            <>
+              <p className="auth-hint">Sign in with your Migros Corporation account to submit a request.</p>
+              <button className="btn btn-amber btn-block" onClick={openProfile}>Sign in or create an account</button>
+            </>
+          ) : submitted ? (
+            <div className="confirm-box" style={{ padding: "10px 0" }}>
+              <div className="stamp">✓</div>
+              <h3>Request submitted</h3>
+              <p>Staff have been notified. You'll get a DM (if you've linked Discord) once it's reviewed, and you can always check the status from your profile.</p>
+            </div>
+          ) : (
+            <form onSubmit={submit}>
+              {error && <div className="auth-error">{error}</div>}
+              <p className="auth-hint">Current rank on file: <b>{authUser.role}</b></p>
+              <div className="posting-grid">
+                <div className="field-sm">
+                  <label>Start date</label>
+                  <input type="date" required value={form.startDate} onChange={(e) => setForm({ ...form, startDate: e.target.value })} />
+                </div>
+                <div className="field-sm">
+                  <label>End date</label>
+                  <input type="date" required value={form.endDate} onChange={(e) => setForm({ ...form, endDate: e.target.value })} />
+                </div>
+              </div>
+              <div className="field-sm">
+                <label>Reason</label>
+                <textarea rows={4} required value={form.reason} onChange={(e) => setForm({ ...form, reason: e.target.value })} />
+              </div>
+              <button className="btn btn-primary btn-block" disabled={busy}>{busy ? "Submitting..." : "Submit request"}</button>
+            </form>
+          )}
+        </div>
+      </div>
+    </div>
+  );
 }
 
 function SessionsBoard({ sessions, authUser, onToggleRsvp, openProfile, onBack }) {

@@ -56,8 +56,8 @@ export async function GET(req) {
   for (let i = 0; i < BATCH_SIZE; i++) {
     const n = pending?.[i];
     flat[`notification${i + 1}`] = n
-      ? { discordUserId: n.discord_user_id, message: n.message }
-      : { discordUserId: "", message: "" };
+      ? { discordUserId: n.discord_user_id || "", channelId: n.channel_id || "", message: n.message }
+      : { discordUserId: "", channelId: "", message: "" };
   }
 
   return NextResponse.json({ count: pending?.length || 0, ...flat });

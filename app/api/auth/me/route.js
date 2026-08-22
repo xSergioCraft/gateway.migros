@@ -16,12 +16,17 @@ export async function GET(req) {
 
   if (!user) return NextResponse.json({ user: null });
 
-  const [avatarUrl, role, { data: applications }] = await Promise.all([
+  const [avatarUrl, role, { data: applications }, { data: loaRequests }] = await Promise.all([
     getAvatarUrl(user.roblox_id),
     getGroupRole(user.roblox_id),
     supabase
       .from("applications")
       .select("job_slug, status, submitted_at")
+      .eq("user_id", user.id)
+      .order("submitted_at", { ascending: false }),
+    supabase
+      .from("loa_requests")
+      .select("id, start_date, end_date, status, submitted_at")
       .eq("user_id", user.id)
       .order("submitted_at", { ascending: false }),
   ]);
@@ -33,6 +38,7 @@ export async function GET(req) {
       avatarUrl,
       role: role || "Not in group",
       applications: applications || [],
+      loaRequests: loaRequests || [],
       discordUserId: user.discord_user_id || "",
     },
   });

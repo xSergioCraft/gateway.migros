@@ -305,3 +305,59 @@ under normal load — if your community is very large and this isn't fast
 enough, raising `BATCH_SIZE` in `app/api/external/notifications/route.js`
 (currently 3) and testing whether BotGhost can chain more slots is the next
 lever to pull.
+
+## 12. LOA (Leave of Absence) requests
+
+### 12.1 Run the migration
+
+Supabase → SQL Editor → paste `schema_loa.sql` → Run. This also extends the
+existing notification queue so a message can target a **Discord channel**
+instead of (or as well as) a specific person — needed for posting full LOA
+details to a staff channel.
+
+### 12.2 Set the channel
+
+In Vercel → Environment Variables, add:
+
+- `LOA_DISCORD_CHANNEL_ID` — the Discord channel ID where new LOA requests
+  should be posted in full.
+
+### 12.3 How it works
+
+- Everyone gets an **"LOA"** button in the top bar → shows your policy/
+  requirements (edit these freely in `lib/loaPolicy.js`), and a form: start
+  date, end date, reason. Your current rank is pulled automatically from
+  Roblox.
+- The moment someone submits, the full request (username, rank, dates,
+  reason) is queued to post in `LOA_DISCORD_CHANNEL_ID` — same delivery
+  mechanism as the session/application notifications.
+- Staff (**Reviewer** and above) get an **"LOA"** tab in the Staff panel to
+  accept, reject (both with an optional note, sent to the requester as a DM
+  the same way application decisions work — edit the wording in
+  `lib/messageTemplates.js`), or mark pending again. **Manager** and above can
+  delete a request outright.
+- The requester's own status (pending/accepted/rejected) is visible in their
+  profile panel too, same as applications.
+
+### 12.4 About deciding from inside Discord
+
+You mentioned wanting to accept/reject/delete a request **from Discord
+directly** (buttons on the posted message), not just from the Staff panel.
+That part isn't built yet — it needs actual bot-side code (handling button
+clicks, then calling back into this site) rather than something BotGhost's
+no-code builder can do reliably, and depends on which bot setup you're
+running (the standalone `migros-bot` project, or something else). If you want
+this, share whichever bot project you're currently using and I'll wire it up
+— the site is already ready for it (all it needs is a small protected
+endpoint for the bot to call when a button is clicked, mirroring the existing
+`EXTERNAL_API_KEY` pattern). For now, use the Staff panel's LOA tab, which
+already has full accept/reject/delete.
+
+### 12.5 BotGhost note
+
+If you're still using BotGhost for the notification polling from section 11,
+the flattened `notification1/2/3` shape now also includes a `channelId`
+field. For each slot, branch on which one is filled in:
+
+- `discordUserId` not empty → **Send a Direct Message** (as before).
+- `channelId` not empty → **Send a Message** to that channel ID instead.
