@@ -2,11 +2,11 @@ import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { getStaffContext } from "@/lib/staffAuth";
 import { logAudit } from "@/lib/audit";
-import { levelAtLeast } from "@/lib/permissions";
+import { hasPermission } from "@/lib/permissions";
 
 export async function GET(req) {
   const ctx = await getStaffContext(req);
-  if (!ctx || !levelAtLeast(ctx.level, "reviewer")) {
+  if (!ctx || !hasPermission(ctx.permissions, "forms.manage")) {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
   const { data, error } = await supabase
@@ -28,7 +28,7 @@ function slugify(text) {
 
 export async function POST(req) {
   const ctx = await getStaffContext(req);
-  if (!ctx || !levelAtLeast(ctx.level, "manager")) {
+  if (!ctx || !hasPermission(ctx.permissions, "forms.manage")) {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
 

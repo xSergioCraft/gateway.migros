@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { getStaffContext } from "@/lib/staffAuth";
 import { logAudit } from "@/lib/audit";
-import { levelAtLeast } from "@/lib/permissions";
+import { hasPermission } from "@/lib/permissions";
 
 const FIELD_MAP = {
   title: "title",
@@ -21,7 +21,7 @@ const FIELD_MAP = {
 
 export async function PATCH(req, { params }) {
   const ctx = await getStaffContext(req);
-  if (!ctx || !levelAtLeast(ctx.level, "manager")) {
+  if (!ctx || !hasPermission(ctx.permissions, "forms.manage")) {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
 

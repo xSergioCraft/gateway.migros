@@ -30,8 +30,6 @@ function questionsToPages(questions) {
   return pages.filter((p) => p.length > 0);
 }
 
-const LEVEL_LABEL = { reviewer: "Revisor", manager: "Gestor de puestos", admin: "Admin total" };
-
 export default function Page() {
   const [view, setView] = useState("landing"); // landing | apply | staff | sessions
   const [postings, setPostings] = useState([]);
@@ -755,40 +753,53 @@ function DiscordLinkField({ initial }) {
 
 
 function StaffPanel({ staff, onBack, onPostingsChanged }) {
-  const canManage = staff.level === "manager" || staff.level === "admin";
-  const canAdmin = staff.level === "admin";
-  const [tab, setTab] = useState("applications");
+  const perms = new Set(staff.permissions || []);
+  const has = (p) => perms.has(p);
+
+  const TABS = [
+    { key: "applications", label: "Applications", visible: has("applications.view") },
+    { key: "loa", label: "LOA", visible: has("loa.view") },
+    { key: "postings", label: "Forms", visible: has("forms.manage") },
+    { key: "sessions", label: "Sessions", visible: has("sessions.manage") },
+    { key: "whitelist", label: "Whitelist", visible: has("whitelist.manage") },
+    { key: "maintenance", label: "Maintenance", visible: has("maintenance.manage") },
+    { key: "logs", label: "Logs", visible: has("logs.view") },
+  ];
+  const visibleTabs = TABS.filter((t) => t.visible);
+  const [tab, setTab] = useState(visibleTabs[0]?.key || "applications");
 
   return (
     <div className="staff-wrap">
       <button className="back-link" onClick={onBack}>&larr; Back to careers</button>
       <div className="staff-head">
         <h1 className="role-title">Staff panel</h1>
-        <span className={"level-badge " + staff.level}>{LEVEL_LABEL[staff.level]}</span>
+        <span className="level-badge manager">{perms.size} permission{perms.size === 1 ? "" : "s"}</span>
       </div>
 
-      <div className="staff-tabs">
-        <button className={"staff-tab" + (tab === "applications" ? " active" : "")} onClick={() => setTab("applications")}>Applications</button>
-        <button className={"staff-tab" + (tab === "loa" ? " active" : "")} onClick={() => setTab("loa")}>LOA</button>
-        {canManage && <button className={"staff-tab" + (tab === "postings" ? " active" : "")} onClick={() => setTab("postings")}>Forms</button>}
-        {canManage && <button className={"staff-tab" + (tab === "sessions" ? " active" : "")} onClick={() => setTab("sessions")}>Sessions</button>}
-        {canAdmin && <button className={"staff-tab" + (tab === "whitelist" ? " active" : "")} onClick={() => setTab("whitelist")}>Whitelist</button>}
-        {canAdmin && <button className={"staff-tab" + (tab === "maintenance" ? " active" : "")} onClick={() => setTab("maintenance")}>Maintenance</button>}
-        <button className={"staff-tab" + (tab === "logs" ? " active" : "")} onClick={() => setTab("logs")}>Logs</button>
-      </div>
+      {visibleTabs.length === 0 ? (
+        <p className="auth-hint">You're on the whitelist, but don't have any specific permissions yet. Ask an admin to grant some in the Whitelist tab.</p>
+      ) : (
+        <>
+          <div className="staff-tabs">
+            {visibleTabs.map((t) => (
+              <button key={t.key} className={"staff-tab" + (tab === t.key ? " active" : "")} onClick={() => setTab(t.key)}>{t.label}</button>
+            ))}
+          </div>
 
-      {tab === "applications" && <ApplicationsTab canManage={canManage} />}
-      {tab === "loa" && <LoaTab canManage={canManage} />}
-      {tab === "postings" && canManage && <PostingsTab onPostingsChanged={onPostingsChanged} />}
-      {tab === "sessions" && canManage && <SessionsTab />}
-      {tab === "whitelist" && canAdmin && <WhitelistTab />}
-      {tab === "maintenance" && canAdmin && <MaintenanceTab />}
-      {tab === "logs" && <LogsTab />}
+          {tab === "applications" && has("applications.view") && <ApplicationsTab canDecide={has("applications.decide")} canDelete={has("applications.delete")} />}
+          {tab === "loa" && has("loa.view") && <LoaTab canDecide={has("loa.decide")} canDelete={has("loa.delete")} />}
+          {tab === "postings" && has("forms.manage") && <PostingsTab onPostingsChanged={onPostingsChanged} />}
+          {tab === "sessions" && has("sessions.manage") && <SessionsTab permissions={perms} />}
+          {tab === "whitelist" && has("whitelist.manage") && <WhitelistTab />}
+          {tab === "maintenance" && has("maintenance.manage") && <MaintenanceTab />}
+          {tab === "logs" && has("logs.view") && <LogsTab />}
+        </>
+      )}
     </div>
   );
 }
 
-function ApplicationsTab({ canManage }) {
+function ApplicationsTab({ canDecide, canDelete }) {
   const [apps, setApps] = useState(null);
   const [busyId, setBusyId] = useState(null);
   const [openId, setOpenId] = useState(null);
@@ -878,7 +889,7 @@ function ApplicationsTab({ canManage }) {
                         </div>
                       )}
 
-                      {(a.status === "pending" || canManage) && (
+                      {canDecide && (
                         <div className="field-sm">
                           <label>Note to include in the accept/reject DM (optional)</label>
                           <textarea
@@ -891,10 +902,14 @@ function ApplicationsTab({ canManage }) {
                       )}
 
                       <div className="staff-actions">
-                        <button className="btn btn-primary btn-sm" disabled={busyId === a.id} onClick={() => setStatus(a.id, "accepted")}>Accept</button>
-                        <button className="btn btn-ghost btn-sm" disabled={busyId === a.id} onClick={() => setStatus(a.id, "rejected")}>Reject</button>
-                        <button className="btn btn-ghost btn-sm" disabled={busyId === a.id} onClick={() => setStatus(a.id, "pending")}>Mark pending</button>
-                        {canManage && (
+                        {canDecide && (
+                          <>
+                            <button className="btn btn-primary btn-sm" disabled={busyId === a.id} onClick={() => setStatus(a.id, "accepted")}>Accept</button>
+                            <button className="btn btn-ghost btn-sm" disabled={busyId === a.id} onClick={() => setStatus(a.id, "rejected")}>Reject</button>
+                            <button className="btn btn-ghost btn-sm" disabled={busyId === a.id} onClick={() => setStatus(a.id, "pending")}>Mark pending</button>
+                          </>
+                        )}
+                        {canDelete && (
                           <button className="btn btn-ghost btn-sm" disabled={busyId === a.id} onClick={() => remove(a.id)}>Delete</button>
                         )}
                       </div>
@@ -910,7 +925,7 @@ function ApplicationsTab({ canManage }) {
   );
 }
 
-function LoaTab({ canManage }) {
+function LoaTab({ canDecide, canDelete }) {
   const [items, setItems] = useState(null);
   const [busyId, setBusyId] = useState(null);
   const [openId, setOpenId] = useState(null);
@@ -999,7 +1014,7 @@ function LoaTab({ canManage }) {
                         </div>
                       )}
 
-                      {(l.status === "pending" || canManage) && (
+                      {canDecide && (
                         <div className="field-sm">
                           <label>Note to include in the accept/reject DM (optional)</label>
                           <textarea
@@ -1012,10 +1027,14 @@ function LoaTab({ canManage }) {
                       )}
 
                       <div className="staff-actions">
-                        <button className="btn btn-primary btn-sm" disabled={busyId === l.id} onClick={() => setStatus(l.id, "accepted")}>Accept</button>
-                        <button className="btn btn-ghost btn-sm" disabled={busyId === l.id} onClick={() => setStatus(l.id, "rejected")}>Reject</button>
-                        <button className="btn btn-ghost btn-sm" disabled={busyId === l.id} onClick={() => setStatus(l.id, "pending")}>Mark pending</button>
-                        {canManage && (
+                        {canDecide && (
+                          <>
+                            <button className="btn btn-primary btn-sm" disabled={busyId === l.id} onClick={() => setStatus(l.id, "accepted")}>Accept</button>
+                            <button className="btn btn-ghost btn-sm" disabled={busyId === l.id} onClick={() => setStatus(l.id, "rejected")}>Reject</button>
+                            <button className="btn btn-ghost btn-sm" disabled={busyId === l.id} onClick={() => setStatus(l.id, "pending")}>Mark pending</button>
+                          </>
+                        )}
+                        {canDelete && (
                           <button className="btn btn-ghost btn-sm" disabled={busyId === l.id} onClick={() => remove(l.id)}>Delete</button>
                         )}
                       </div>
@@ -1622,7 +1641,8 @@ function MaintenanceTab() {
 
 function WhitelistTab() {
   const [entries, setEntries] = useState(null);
-  const [form, setForm] = useState({ matchType: "role", matchValue: "", permissionLevel: "reviewer" });
+  const [catalog, setCatalog] = useState([]);
+  const [form, setForm] = useState({ matchType: "role", matchValue: "", permissions: new Set() });
 
   useEffect(() => { load(); }, []);
 
@@ -1630,6 +1650,15 @@ function WhitelistTab() {
     const res = await fetch("/api/staff/whitelist");
     const data = await res.json();
     setEntries(data.whitelist || []);
+    setCatalog(data.catalog || []);
+  }
+
+  function togglePerm(key) {
+    setForm((f) => {
+      const next = new Set(f.permissions);
+      if (next.has(key)) next.delete(key); else next.add(key);
+      return { ...f, permissions: next };
+    });
   }
 
   async function add(e) {
@@ -1637,14 +1666,14 @@ function WhitelistTab() {
     const res = await fetch("/api/staff/whitelist", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(form),
+      body: JSON.stringify({ matchType: form.matchType, matchValue: form.matchValue, permissions: [...form.permissions] }),
     });
     const data = await res.json();
     if (!res.ok) {
       alert("Couldn't add entry: " + (data.error || "unknown error"));
       return;
     }
-    setForm({ ...form, matchValue: "" });
+    setForm({ matchType: form.matchType, matchValue: "", permissions: new Set() });
     await load();
   }
 
@@ -1660,40 +1689,59 @@ function WhitelistTab() {
 
   if (entries === null) return <p className="auth-hint">Loading...</p>;
 
+  const groups = [...new Set(catalog.map((p) => p.group))];
+
   return (
     <div>
-      <form className="posting-grid" onSubmit={add} style={{ marginBottom: 20 }}>
-        <div className="field-sm">
-          <label>Type</label>
-          <select value={form.matchType} onChange={(e) => setForm({ ...form, matchType: e.target.value })}>
-            <option value="role">Group role</option>
-            <option value="username">Username</option>
-          </select>
+      <form onSubmit={add} style={{ marginBottom: 24 }}>
+        <div className="posting-grid" style={{ marginBottom: 14 }}>
+          <div className="field-sm">
+            <label>Type</label>
+            <select value={form.matchType} onChange={(e) => setForm({ ...form, matchType: e.target.value })}>
+              <option value="role">Group role</option>
+              <option value="username">Username</option>
+            </select>
+          </div>
+          <div className="field-sm">
+            <label>{form.matchType === "role" ? "Exact role name" : "Roblox username"}</label>
+            <input value={form.matchValue} onChange={(e) => setForm({ ...form, matchValue: e.target.value })} required />
+          </div>
         </div>
+
         <div className="field-sm">
-          <label>{form.matchType === "role" ? "Nombre exacto del rol" : "Username de Roblox"}</label>
-          <input value={form.matchValue} onChange={(e) => setForm({ ...form, matchValue: e.target.value })} required />
+          <label>Permissions</label>
+          <div className="permission-groups">
+            {groups.map((group) => (
+              <div className="permission-group" key={group}>
+                <div className="permission-group-title">{group}</div>
+                {catalog.filter((p) => p.group === group).map((p) => (
+                  <label key={p.key} className="permission-checkbox">
+                    <input type="checkbox" checked={form.permissions.has(p.key)} onChange={() => togglePerm(p.key)} />
+                    {p.label}
+                  </label>
+                ))}
+              </div>
+            ))}
+          </div>
         </div>
-        <div className="field-sm">
-          <label>Level</label>
-          <select value={form.permissionLevel} onChange={(e) => setForm({ ...form, permissionLevel: e.target.value })}>
-            <option value="reviewer">Revisor</option>
-            <option value="manager">Gestor de puestos</option>
-            <option value="admin">Admin total</option>
-          </select>
-        </div>
-        <button className="btn btn-primary" style={{ alignSelf: "end" }}>Agregar</button>
+
+        <button className="btn btn-primary" style={{ marginTop: 14 }}>Add to whitelist</button>
       </form>
 
       <div className="staff-table-wrap">
         <table className="staff-table">
-          <thead><tr><th>Type</th><th>Value</th><th>Level</th><th></th></tr></thead>
+          <thead><tr><th>Type</th><th>Value</th><th>Permissions</th><th></th></tr></thead>
           <tbody>
             {entries.map((e) => (
               <tr key={e.id}>
-                <td>{e.match_type === "role" ? "Rol" : "Username"}</td>
+                <td>{e.match_type === "role" ? "Role" : "Username"}</td>
                 <td>{e.match_value}</td>
-                <td><span className={"level-badge " + e.permission_level}>{LEVEL_LABEL[e.permission_level]}</span></td>
+                <td>
+                  {(e.permissions || []).map((key) => {
+                    const p = catalog.find((c) => c.key === key);
+                    return <span className="tag" key={key} style={{ marginRight: 6, marginBottom: 4, display: "inline-block" }}>{p?.label || key}</span>;
+                  })}
+                </td>
                 <td><button className="btn btn-ghost btn-sm" onClick={() => remove(e.id)}>Remove</button></td>
               </tr>
             ))}
@@ -1923,7 +1971,7 @@ function SessionCard({ s, authUser, onToggleRsvp, openProfile, readOnly }) {
   );
 }
 
-function SessionsTab() {
+function SessionsTab({ permissions }) {
   const [sessions, setSessions] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [attendeesFor, setAttendeesFor] = useState(null);
@@ -1995,7 +2043,7 @@ function SessionsTab() {
         </button>
       </div>
 
-      {showForm && <NewSessionForm onCreate={handleCreate} />}
+      {showForm && <NewSessionForm onCreate={handleCreate} permissions={permissions} />}
 
       <div className="staff-table-wrap">
         <table className="staff-table">
@@ -2047,9 +2095,20 @@ function SessionsTab() {
   );
 }
 
-function NewSessionForm({ onCreate }) {
+const SESSION_TYPES = [
+  { value: "training", label: "Training", permKey: "sessions.host.training" },
+  { value: "shift", label: "Shift", permKey: "sessions.host.shift" },
+  { value: "event", label: "Event", permKey: "sessions.host.event" },
+  { value: "promotional_shift", label: "Promotional Shift", permKey: "sessions.host.promotional_shift" },
+];
+
+function NewSessionForm({ onCreate, permissions }) {
+  const allowedTypes = SESSION_TYPES.filter(
+    (t) => permissions?.has(t.permKey) || permissions?.has("sessions.host.all")
+  );
+
   const [form, setForm] = useState({
-    type: "training",
+    type: allowedTypes[0]?.value || "training",
     title: "",
     hostUsername: "",
     coHostsText: "",
@@ -2072,22 +2131,23 @@ function NewSessionForm({ onCreate }) {
     });
   }
 
+  if (allowedTypes.length === 0) {
+    return <p className="auth-hint">You don't have permission to host any session type yet. Ask an admin to grant one in the Whitelist tab.</p>;
+  }
+
   return (
     <form className="posting-form" onSubmit={submit}>
       <div className="posting-grid">
         <div className="field-sm">
           <label>Type</label>
           <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
-            <option value="training">Training</option>
-            <option value="shift">Shift</option>
-            <option value="event">Event</option>
-            <option value="promotional_shift">Promotional Shift</option>
+            {allowedTypes.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
           </select>
         </div>
         <div className="field-sm"><label>Title</label><input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required /></div>
         <div className="field-sm"><label>Host (username)</label><input value={form.hostUsername} onChange={(e) => setForm({ ...form, hostUsername: e.target.value })} required /></div>
-        <div className="field-sm"><label>Co-hosts (separados por coma)</label><input value={form.coHostsText} onChange={(e) => setForm({ ...form, coHostsText: e.target.value })} /></div>
-        <div className="field-sm"><label>Fecha y hora</label><input type="datetime-local" value={form.startsAt} onChange={(e) => setForm({ ...form, startsAt: e.target.value })} required /></div>
+        <div className="field-sm"><label>Co-hosts (comma-separated)</label><input value={form.coHostsText} onChange={(e) => setForm({ ...form, coHostsText: e.target.value })} /></div>
+        <div className="field-sm"><label>Date & time</label><input type="datetime-local" value={form.startsAt} onChange={(e) => setForm({ ...form, startsAt: e.target.value })} required /></div>
         <div className="field-sm"><label>Duration (minutes)</label><input type="number" value={form.durationMinutes} onChange={(e) => setForm({ ...form, durationMinutes: e.target.value })} /></div>
         <div className="field-sm"><label>Capacity (empty = unlimited)</label><input type="number" value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} /></div>
       </div>

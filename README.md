@@ -96,26 +96,67 @@ Access is checked two ways, combined:
 If someone matches more than one entry, they get the **highest** level they
 qualify for.
 
-### 6.3 Permission levels
+### 6.2 How access works
 
-| Level | Can do |
-|---|---|
-| **Reviewer** | View and decide on submitted applications (accept/reject/pending). View the activity log. |
-| **Postings manager** | Everything Reviewer can, plus create, open, close, schedule, and edit job postings. |
-| **Admin** | Everything above, plus manage the whitelist itself (add/remove roles or usernames and their level). |
+Access is checked two ways, combined:
+
+- **By Roblox group role** — e.g. add an entry for the role `Corporate` and
+  everyone currently holding that rank in your group gets access. Role is
+  checked live against Roblox each time, so promotions/demotions apply instantly.
+- **By specific username** — an exception list, useful for people who need
+  access without necessarily holding a qualifying rank.
+
+If someone matches more than one entry, their permissions from **all**
+matching entries stack together (a role-based grant and a personal exception
+add up rather than overriding each other).
+
+### 6.3 Permissions (run `schema_permissions.sql` for this)
+
+The old fixed Reviewer/Manager/Admin tiers were replaced with **individual,
+mix-and-match permissions** — run `schema_permissions.sql` in Supabase's SQL
+Editor to switch to this (it safely migrates any existing Reviewer/Manager/
+Admin entries you already had to an equivalent set of granular permissions,
+so nobody loses access).
+
+| Group | Permission | Grants |
+|---|---|---|
+| Applications | View | See the Applications tab, read answers |
+| | Accept / reject | Change an application's status |
+| | Delete | Remove an application permanently |
+| LOA | View | See the LOA tab |
+| | Accept / reject | Decide a leave request |
+| | Delete | Remove a request permanently |
+| Forms | Manage | Create, edit, open, close, and schedule application forms |
+| Sessions | Access the Sessions section | See the tab, create/cancel/delete sessions |
+| | Host: Shift / Promotional Shift / Event / Training | Lets this person actually create (host) that specific type of session — **on top of** "Access the Sessions section" above, not instead of it |
+| | Host: All session types | Shortcut that covers every type at once |
+| Maintenance | Manage | See and control the Maintenance tab |
+| Whitelist | Manage | Add/remove whitelist entries and their permissions — this is what makes someone able to manage everyone else's access |
+| Logs | View | See the activity log |
+
+Adding a new permission later (for a future feature) is one entry in the
+`PERMISSIONS` list in `lib/permissions.js` — it shows up in the Whitelist
+tab's checkboxes immediately, no migration needed unless a route needs to
+start checking it.
 
 ### 6.4 Using it
 
 Once your account is on the whitelist, log in on the site — a **"Staff panel"**
-button appears next to your profile icon. From there:
+button appears next to your profile icon. Only tabs you have at least one
+relevant permission for are shown:
 
-- **Solicitudes** — see every submitted application across all postings, expand
-  to read answers, and change its status.
-- **Puestos** (Postings manager+) — create a new posting, or open / close / schedule
-  (pick a date & time) an existing one.
-- **Whitelist** (Admin only) — add or remove who has staff access and at what level.
-- **Logs** — a combined activity feed of every posting change and every
-  application status change, with who did it and when.
+- **Applications** — see every submitted application across all forms, expand
+  to read answers, and change its status (if you have Accept/reject).
+- **LOA** — same idea, for leave-of-absence requests.
+- **Forms** — create a new form, or open / close / schedule (pick a date &
+  time) an existing one. Needs Forms → Manage.
+- **Sessions** — create/cancel sessions. The "Type" dropdown when creating one
+  only shows the types you're actually allowed to host.
+- **Whitelist** — add or remove who has access, and exactly which checkboxes
+  they get. Needs Whitelist → Manage.
+- **Maintenance** — needs Maintenance → Manage.
+- **Logs** — a combined activity feed of every change across all of the
+  above, with who did it and when.
 
 ## 7. Schedule Board (Trainings, Shifts, Events, Promotional Shifts) — synced with Discord & Roblox
 

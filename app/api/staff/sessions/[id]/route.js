@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { getStaffContext } from "@/lib/staffAuth";
-import { levelAtLeast } from "@/lib/permissions";
+import { hasPermission } from "@/lib/permissions";
 import { logAudit } from "@/lib/audit";
 import { enqueueForSessionSubscribers } from "@/lib/notify";
 
@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 
 export async function PATCH(req, { params }) {
   const ctx = await getStaffContext(req);
-  if (!ctx || !levelAtLeast(ctx.level, "manager")) {
+  if (!ctx || !hasPermission(ctx.permissions, "sessions.manage")) {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
 
@@ -77,7 +77,7 @@ export async function PATCH(req, { params }) {
 
 export async function DELETE(req, { params }) {
   const ctx = await getStaffContext(req);
-  if (!ctx || !levelAtLeast(ctx.level, "manager")) {
+  if (!ctx || !hasPermission(ctx.permissions, "sessions.manage")) {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
 
@@ -97,7 +97,7 @@ export async function DELETE(req, { params }) {
 export async function GET(req, { params }) {
   // Staff detail view: who RSVP'd
   const ctx = await getStaffContext(req);
-  if (!ctx || !levelAtLeast(ctx.level, "reviewer")) {
+  if (!ctx || !hasPermission(ctx.permissions, "sessions.manage")) {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
 

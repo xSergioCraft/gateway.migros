@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { getStaffContext } from "@/lib/staffAuth";
-import { levelAtLeast } from "@/lib/permissions";
+import { hasPermission } from "@/lib/permissions";
 import { logAudit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req) {
   const ctx = await getStaffContext(req);
-  if (!ctx || !levelAtLeast(ctx.level, "admin")) {
+  if (!ctx || !hasPermission(ctx.permissions, "maintenance.manage")) {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
   const { data } = await supabase.from("maintenance_settings").select("*").eq("id", true).maybeSingle();
@@ -17,7 +17,7 @@ export async function GET(req) {
 
 export async function PATCH(req) {
   const ctx = await getStaffContext(req);
-  if (!ctx || !levelAtLeast(ctx.level, "admin")) {
+  if (!ctx || !hasPermission(ctx.permissions, "maintenance.manage")) {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
 

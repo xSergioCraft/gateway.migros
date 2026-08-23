@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getStaffContext } from "@/lib/staffAuth";
-import { levelAtLeast } from "@/lib/permissions";
+import { hasPermission } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +28,7 @@ const ITEM_TYPE = {
 
 export async function POST(req) {
   const ctx = await getStaffContext(req);
-  if (!ctx || !levelAtLeast(ctx.level, "manager")) {
+  if (!ctx || !hasPermission(ctx.permissions, "forms.manage")) {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
 

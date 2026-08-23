@@ -1,13 +1,13 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { getStaffContext } from "@/lib/staffAuth";
-import { levelAtLeast } from "@/lib/permissions";
+import { hasPermission } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req) {
   const ctx = await getStaffContext(req);
-  if (!ctx || !levelAtLeast(ctx.level, "reviewer")) {
+  if (!ctx || !hasPermission(ctx.permissions, "loa.view")) {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
 

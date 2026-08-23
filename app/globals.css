@@ -143,6 +143,21 @@ button{font-family:inherit;cursor:pointer;}
 .level-badge.manager{background:rgba(226,166,59,0.15);color:var(--amber-deep);}
 .level-badge.admin{background:rgba(27,42,74,0.12);color:var(--navy);}
 
+.permission-groups{
+  display:grid;grid-template-columns:repeat(auto-fit, minmax(220px, 1fr));gap:14px;
+}
+.permission-group{
+  border:1px solid var(--line);border-radius:10px;padding:12px 14px;background:#FBFBFC;
+}
+.permission-group-title{
+  font-family:'IBM Plex Mono';font-size:10.5px;letter-spacing:0.08em;text-transform:uppercase;
+  color:var(--navy);margin-bottom:8px;font-weight:600;
+}
+.permission-checkbox{
+  display:flex;align-items:flex-start;gap:8px;font-size:13px;margin-bottom:7px;cursor:pointer;line-height:1.4;
+}
+.permission-checkbox input{width:auto;margin-top:2px;flex-shrink:0;}
+
 .staff-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:24px;}
 .staff-tab{
   background:none;border:none;padding:10px 16px;font-size:13.5px;font-weight:600;color:var(--muted);

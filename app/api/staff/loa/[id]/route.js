@@ -2,13 +2,13 @@ import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { getStaffContext } from "@/lib/staffAuth";
 import { logAudit } from "@/lib/audit";
-import { levelAtLeast } from "@/lib/permissions";
+import { hasPermission } from "@/lib/permissions";
 import { enqueueNotification } from "@/lib/notify";
 import { buildLoaDecisionMessage } from "@/lib/messageTemplates";
 
 export async function PATCH(req, { params }) {
   const ctx = await getStaffContext(req);
-  if (!ctx || !levelAtLeast(ctx.level, "reviewer")) {
+  if (!ctx || !hasPermission(ctx.permissions, "loa.decide")) {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
 
@@ -51,7 +51,7 @@ export async function PATCH(req, { params }) {
 
 export async function DELETE(req, { params }) {
   const ctx = await getStaffContext(req);
-  if (!ctx || !levelAtLeast(ctx.level, "manager")) {
+  if (!ctx || !hasPermission(ctx.permissions, "loa.delete")) {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
 

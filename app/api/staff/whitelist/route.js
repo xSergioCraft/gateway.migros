@@ -2,11 +2,11 @@ import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { getStaffContext } from "@/lib/staffAuth";
 import { logAudit } from "@/lib/audit";
-import { levelAtLeast } from "@/lib/permissions";
+import { hasPermission, sanitizePermissions, PERMISSIONS } from "@/lib/permissions";
 
 export async function GET(req) {
   const ctx = await getStaffContext(req);
-  if (!ctx || !levelAtLeast(ctx.level, "admin")) {
+  if (!ctx || !hasPermission(ctx.permissions, "whitelist.manage")) {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
   const { data, error } = await supabase
@@ -15,27 +15,24 @@ export async function GET(req) {
     .order("created_at", { ascending: false });
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ whitelist: data || [] });
+  return NextResponse.json({ whitelist: data || [], catalog: PERMISSIONS });
 }
 
 export async function POST(req) {
   const ctx = await getStaffContext(req);
-  if (!ctx || !levelAtLeast(ctx.level, "admin")) {
+  if (!ctx || !hasPermission(ctx.permissions, "whitelist.manage")) {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
 
-  const { matchType, matchValue, permissionLevel } = await req.json();
-  if (
-    !["role", "username"].includes(matchType) ||
-    !matchValue ||
-    !["reviewer", "manager", "admin"].includes(permissionLevel)
-  ) {
-    return NextResponse.json({ error: "Missing or invalid fields." }, { status: 400 });
+  const { matchType, matchValue, permissions } = await req.json();
+  const cleanPermissions = sanitizePermissions(permissions);
+  if (!["role", "username"].includes(matchType) || !matchValue || cleanPermissions.length === 0) {
+    return NextResponse.json({ error: "Pick a match type, a value, and at least one permission." }, { status: 400 });
   }
 
   const { data, error } = await supabase
     .from("staff_whitelist")
-    .insert({ match_type: matchType, match_value: matchValue.trim(), permission_level: permissionLevel })
+    .insert({ match_type: matchType, match_value: matchValue.trim(), permissions: cleanPermissions })
     .select()
     .maybeSingle();
 
@@ -46,7 +43,7 @@ export async function POST(req) {
     actorRobloxId: ctx.robloxId,
     action: "whitelist_added",
     target: matchValue,
-    details: { matchType, permissionLevel },
+    details: { matchType, permissions: cleanPermissions },
   });
 
   return NextResponse.json({ entry: data });
