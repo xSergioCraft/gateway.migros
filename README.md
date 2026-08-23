@@ -126,6 +126,7 @@ so nobody loses access).
 | LOA | View | See the LOA tab |
 | | Accept / reject | Decide a leave request |
 | | Delete | Remove a request permanently |
+| | Submit LOA requests | Lets this person actually see and use the "Request an LOA" form on the public LOA page — without this, the form is hidden and the API refuses the submission even if someone tries directly |
 | Forms | Manage | Create, edit, open, close, and schedule application forms |
 | Sessions | Access the Sessions section | See the tab, create/cancel/delete sessions |
 | | Host: Shift / Promotional Shift / Event / Training | Lets this person actually create (host) that specific type of session — **on top of** "Access the Sessions section" above, not instead of it |

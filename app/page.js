@@ -313,6 +313,7 @@ export default function Page() {
       {view === "loa" && (
         <LoaPage
           authUser={authUser}
+          staff={staff}
           openProfile={() => { setProfileOpen(true); setAuthTab("login"); }}
           onBack={() => setView("landing")}
           onSubmitted={fetchMe}
@@ -1810,7 +1811,8 @@ function formatWhen(s) {
   return `${dateStr}, ${timeStr}`;
 }
 
-function LoaPage({ authUser, openProfile, onBack, onSubmitted }) {
+function LoaPage({ authUser, staff, openProfile, onBack, onSubmitted }) {
+  const canRequest = (staff?.permissions || []).includes("loa.request");
   const [form, setForm] = useState({ startDate: "", endDate: "", reason: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -1861,6 +1863,8 @@ function LoaPage({ authUser, openProfile, onBack, onSubmitted }) {
               <p className="auth-hint">Sign in with your Migros Corporation account to submit a request.</p>
               <button className="btn btn-amber btn-block" onClick={openProfile}>Sign in or create an account</button>
             </>
+          ) : !canRequest ? (
+            <p className="auth-hint">You don't currently have permission to submit LOA requests. Contact an admin if you believe this is a mistake.</p>
           ) : submitted ? (
             <div className="confirm-box" style={{ padding: "10px 0" }}>
               <div className="stamp">✓</div>

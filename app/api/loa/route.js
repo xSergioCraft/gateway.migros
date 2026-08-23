@@ -5,6 +5,7 @@ import { getGroupRole } from "@/lib/roblox";
 import { enqueueChannelNotification } from "@/lib/notify";
 import { buildLoaChannelMessage } from "@/lib/messageTemplates";
 import { logAudit } from "@/lib/audit";
+import { getStaffPermissions, hasPermission } from "@/lib/permissions";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,11 @@ export async function POST(req) {
   if (!user) return NextResponse.json({ error: "Account not found." }, { status: 404 });
 
   const rank = await getGroupRole(user.roblox_id);
+
+  const permissions = await getStaffPermissions(supabase, { robloxUsername: user.roblox_username, groupRole: rank });
+  if (!hasPermission(permissions, "loa.request")) {
+    return NextResponse.json({ error: "You don't have permission to submit LOA requests." }, { status: 403 });
+  }
 
   const { data: loa, error } = await supabase
     .from("loa_requests")
