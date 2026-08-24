@@ -327,7 +327,7 @@ export default function Page() {
       )}
 
       <footer>
-        Migros Corporation is a Roblox group and is not affiliated with, endorsed by, or connected to Migros Ticaret A.Ş. or any real retail company.
+        Migros Corporation is a Roblox Shopping Community and is not affiliated with, endorsed by, or connected to Migros Ticaret A.Ş. or any real retail company.
       </footer>
     </>
   );
