@@ -361,7 +361,7 @@ function Landing({ postings, onApply }) {
     <>
       <div className="hero">
         <div className="eyebrow"><span className="dot"></span>NOW HIRING</div>
-        <h1>Want to join the Staffing Team?</h1>
+        <h1>Want to join the Staff Team?</h1>
         <p>Explore careers across our fast-growing, highly organized, and forever-expanding retail community.</p>
       </div>
       <div className="listings">
