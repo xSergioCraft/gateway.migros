@@ -228,6 +228,8 @@ export default function Page() {
     await fetchMe();
   }
 
+  const hasAnyLoaPermission = (staff?.permissions || []).some((p) => p.startsWith("loa."));
+
   return (
     <>
       <div className="topbar">
@@ -242,9 +244,11 @@ export default function Page() {
           <button className="btn btn-ghost btn-sm" onClick={() => setView("sessions")}>
             Schedule
           </button>
-          <button className="btn btn-ghost btn-sm" onClick={() => setView("loa")}>
-            LOA
-          </button>
+          {hasAnyLoaPermission && (
+            <button className="btn btn-ghost btn-sm" onClick={() => setView("loa")}>
+              LOA
+            </button>
+          )}
           {staff && (
             <button className="btn btn-ghost btn-sm" onClick={() => setView("staff")}>
               Staff panel
@@ -310,7 +314,7 @@ export default function Page() {
         />
       )}
 
-      {view === "loa" && (
+      {view === "loa" && hasAnyLoaPermission && (
         <LoaPage
           authUser={authUser}
           staff={staff}
