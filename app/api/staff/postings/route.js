@@ -2,20 +2,25 @@ import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { getStaffContext } from "@/lib/staffAuth";
 import { logAudit } from "@/lib/audit";
-import { hasPermission } from "@/lib/permissions";
+import { canCreateForms, getScopedFormSlugs, hasAnyFormsPermission } from "@/lib/permissions";
 
 export async function GET(req) {
   const ctx = await getStaffContext(req);
-  if (!ctx || !hasPermission(ctx.permissions, "forms.manage")) {
+  if (!ctx || !hasAnyFormsPermission(ctx.permissions)) {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
-  const { data, error } = await supabase
-    .from("job_postings")
-    .select("*")
-    .order("created_at", { ascending: false });
 
+  let query = supabase.from("job_postings").select("*").order("created_at", { ascending: false });
+  if (!canCreateForms(ctx.permissions)) {
+    // Scoped access: only the specific forms this person was granted.
+    const slugs = getScopedFormSlugs(ctx.permissions);
+    if (slugs.length === 0) return NextResponse.json({ postings: [], canCreate: false });
+    query = query.in("slug", slugs);
+  }
+
+  const { data, error } = await query;
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ postings: data || [] });
+  return NextResponse.json({ postings: data || [], canCreate: canCreateForms(ctx.permissions) });
 }
 
 function slugify(text) {
@@ -28,7 +33,7 @@ function slugify(text) {
 
 export async function POST(req) {
   const ctx = await getStaffContext(req);
-  if (!ctx || !hasPermission(ctx.permissions, "forms.manage")) {
+  if (!ctx || !canCreateForms(ctx.permissions)) {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
 

@@ -35,6 +35,7 @@ export default function Page() {
   const [postings, setPostings] = useState([]);
   const [selectedSlug, setSelectedSlug] = useState(null);
   const [posting, setPosting] = useState(null);
+  const [blacklisted, setBlacklisted] = useState(false);
   const [section, setSection] = useState(0);
   const [answers, setAnswers] = useState({});
   const [sessions, setSessions] = useState([]);
@@ -118,6 +119,7 @@ export default function Page() {
       return;
     }
     setPosting(data.posting);
+    setBlacklisted(!!data.blacklisted);
     setSelectedSlug(slug);
     setSection(0);
     setAnswers({});
@@ -293,6 +295,7 @@ export default function Page() {
       {view === "apply" && posting && (
         <Apply
           posting={posting}
+          blacklisted={blacklisted}
           section={section}
           setSection={setSection}
           answers={answers}
@@ -414,7 +417,7 @@ function JobCard({ job, onApply }) {
   );
 }
 
-function Apply({ posting, section, setSection, answers, setAnswers, authUser, openProfile, onBack, onSubmit }) {
+function Apply({ posting, blacklisted, section, setSection, answers, setAnswers, authUser, openProfile, onBack, onSubmit }) {
   const sections = questionsToPages(posting.questions || []);
   const totalSections = sections.length;
   const pageImages = posting.page_images || {};
@@ -458,22 +461,28 @@ function Apply({ posting, section, setSection, answers, setAnswers, authUser, op
           <p>Join our team and make an impact on the community.</p>
         </div>
         <div className="form-card-body">
-          {section === 0 && (
-            <IdentityStep authUser={authUser} openProfile={openProfile} onContinue={() => setSection(1)} totalSections={totalSections} image={pageImages["0"]} />
+          {blacklisted ? (
+            <p className="auth-hint">You're not eligible to apply to this position right now.</p>
+          ) : (
+            <>
+              {section === 0 && (
+                <IdentityStep authUser={authUser} openProfile={openProfile} onContinue={() => setSection(1)} totalSections={totalSections} image={pageImages["0"]} />
+              )}
+              {section >= 1 && section <= totalSections && (
+                <QuestionSection
+                  section={section}
+                  totalSections={totalSections}
+                  questions={sections[section - 1]}
+                  setSection={setSection}
+                  answers={answers}
+                  setAnswers={setAnswers}
+                  onSubmit={onSubmit}
+                  image={pageImages[String(section)]}
+                />
+              )}
+              {section > totalSections && section !== 0 && <Confirm image={pageImages["final"]} />}
+            </>
           )}
-          {section >= 1 && section <= totalSections && (
-            <QuestionSection
-              section={section}
-              totalSections={totalSections}
-              questions={sections[section - 1]}
-              setSection={setSection}
-              answers={answers}
-              setAnswers={setAnswers}
-              onSubmit={onSubmit}
-              image={pageImages[String(section)]}
-            />
-          )}
-          {section > totalSections && section !== 0 && <Confirm image={pageImages["final"]} />}
         </div>
       </div>
     </div>
@@ -760,11 +769,13 @@ function DiscordLinkField({ initial }) {
 function StaffPanel({ staff, onBack, onPostingsChanged }) {
   const perms = new Set(staff.permissions || []);
   const has = (p) => perms.has(p);
+  const hasAnyForms = [...perms].some((p) => p === "forms.manage" || p.startsWith("forms.manage:"));
 
   const TABS = [
     { key: "applications", label: "Applications", visible: has("applications.view") },
     { key: "loa", label: "LOA", visible: has("loa.view") },
-    { key: "postings", label: "Forms", visible: has("forms.manage") },
+    { key: "postings", label: "Forms", visible: hasAnyForms },
+    { key: "blacklist", label: "Blacklist", visible: has("blacklist.manage") },
     { key: "sessions", label: "Sessions", visible: has("sessions.manage") },
     { key: "whitelist", label: "Whitelist", visible: has("whitelist.manage") },
     { key: "maintenance", label: "Maintenance", visible: has("maintenance.manage") },
@@ -793,7 +804,8 @@ function StaffPanel({ staff, onBack, onPostingsChanged }) {
 
           {tab === "applications" && has("applications.view") && <ApplicationsTab canDecide={has("applications.decide")} canDelete={has("applications.delete")} />}
           {tab === "loa" && has("loa.view") && <LoaTab canDecide={has("loa.decide")} canDelete={has("loa.delete")} />}
-          {tab === "postings" && has("forms.manage") && <PostingsTab onPostingsChanged={onPostingsChanged} />}
+          {tab === "postings" && hasAnyForms && <PostingsTab onPostingsChanged={onPostingsChanged} />}
+          {tab === "blacklist" && has("blacklist.manage") && <BlacklistTab />}
           {tab === "sessions" && has("sessions.manage") && <SessionsTab permissions={perms} />}
           {tab === "whitelist" && has("whitelist.manage") && <WhitelistTab />}
           {tab === "maintenance" && has("maintenance.manage") && <MaintenanceTab />}
@@ -1057,6 +1069,7 @@ function LoaTab({ canDecide, canDelete }) {
 
 function PostingsTab({ onPostingsChanged }) {
   const [postings, setPostings] = useState(null);
+  const [canCreate, setCanCreate] = useState(true);
   const [showForm, setShowForm] = useState(false);
   const [scheduleFor, setScheduleFor] = useState({}); // slug -> datetime string
   const [editingSlug, setEditingSlug] = useState(null);
@@ -1067,6 +1080,7 @@ function PostingsTab({ onPostingsChanged }) {
     const res = await fetch("/api/staff/postings");
     const data = await res.json();
     setPostings(data.postings || []);
+    setCanCreate(data.canCreate !== false);
   }
 
   async function act(slug, action, scheduledOpenAt) {
@@ -1122,13 +1136,19 @@ function PostingsTab({ onPostingsChanged }) {
 
   return (
     <div>
-      <div className="staff-actions" style={{ marginBottom: 16 }}>
-        <button className="btn btn-amber btn-sm" onClick={() => { setShowForm((v) => !v); setEditingSlug(null); }}>
-          {showForm ? "Cancel" : "+ New form"}
-        </button>
-      </div>
+      {canCreate ? (
+        <div className="staff-actions" style={{ marginBottom: 16 }}>
+          <button className="btn btn-amber btn-sm" onClick={() => { setShowForm((v) => !v); setEditingSlug(null); }}>
+            {showForm ? "Cancel" : "+ New form"}
+          </button>
+        </div>
+      ) : (
+        <p className="auth-hint" style={{ marginBottom: 16 }}>
+          You have access to specific form(s) below, but not permission to create new ones.
+        </p>
+      )}
 
-      {showForm && <PostingForm onSubmit={handleCreate} submitLabel="Create form" />}
+      {showForm && canCreate && <PostingForm onSubmit={handleCreate} submitLabel="Create form" />}
 
       {editingPosting && (
         <div style={{ marginBottom: 20 }}>
@@ -1647,15 +1667,21 @@ function MaintenanceTab() {
 function WhitelistTab() {
   const [entries, setEntries] = useState(null);
   const [catalog, setCatalog] = useState([]);
+  const [forms, setForms] = useState([]);
   const [form, setForm] = useState({ matchType: "role", matchValue: "", permissions: new Set() });
 
   useEffect(() => { load(); }, []);
 
   async function load() {
-    const res = await fetch("/api/staff/whitelist");
-    const data = await res.json();
-    setEntries(data.whitelist || []);
-    setCatalog(data.catalog || []);
+    const [whitelistRes, formsRes] = await Promise.all([
+      fetch("/api/staff/whitelist"),
+      fetch("/api/staff/forms-list"),
+    ]);
+    const whitelistData = await whitelistRes.json();
+    const formsData = await formsRes.json();
+    setEntries(whitelistData.whitelist || []);
+    setCatalog(whitelistData.catalog || []);
+    setForms(formsData.forms || []);
   }
 
   function togglePerm(key) {
@@ -1696,6 +1722,16 @@ function WhitelistTab() {
 
   const groups = [...new Set(catalog.map((p) => p.group))];
 
+  function labelForPermission(key) {
+    if (key.startsWith("forms.manage:")) {
+      const slug = key.slice("forms.manage:".length);
+      const f = forms.find((x) => x.slug === slug);
+      return `Form: ${f?.title || slug}`;
+    }
+    const p = catalog.find((c) => c.key === key);
+    return p?.label || key;
+  }
+
   return (
     <div>
       <form onSubmit={add} style={{ marginBottom: 24 }}>
@@ -1725,6 +1761,27 @@ function WhitelistTab() {
                     {p.label}
                   </label>
                 ))}
+
+                {group === "Forms" && (
+                  <div style={{ marginTop: 8, paddingTop: 8, borderTop: "1px dashed var(--line)" }}>
+                    <div style={{ fontSize: 11.5, color: "var(--muted)", marginBottom: 6 }}>
+                      Or grant access to specific forms only (instead of "All forms" above):
+                    </div>
+                    {forms.length === 0 ? (
+                      <div style={{ fontSize: 12, color: "var(--muted)" }}>No forms created yet.</div>
+                    ) : (
+                      forms.map((f) => {
+                        const key = `forms.manage:${f.slug}`;
+                        return (
+                          <label key={key} className="permission-checkbox">
+                            <input type="checkbox" checked={form.permissions.has(key)} onChange={() => togglePerm(key)} />
+                            {f.title}
+                          </label>
+                        );
+                      })
+                    )}
+                  </div>
+                )}
               </div>
             ))}
           </div>
@@ -1742,10 +1799,141 @@ function WhitelistTab() {
                 <td>{e.match_type === "role" ? "Role" : "Username"}</td>
                 <td>{e.match_value}</td>
                 <td>
-                  {(e.permissions || []).map((key) => {
-                    const p = catalog.find((c) => c.key === key);
-                    return <span className="tag" key={key} style={{ marginRight: 6, marginBottom: 4, display: "inline-block" }}>{p?.label || key}</span>;
-                  })}
+                  {(e.permissions || []).map((key) => (
+                    <span className="tag" key={key} style={{ marginRight: 6, marginBottom: 4, display: "inline-block" }}>{labelForPermission(key)}</span>
+                  ))}
+                </td>
+                <td><button className="btn btn-ghost btn-sm" onClick={() => remove(e.id)}>Remove</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function BlacklistTab() {
+  const [entries, setEntries] = useState(null);
+  const [forms, setForms] = useState([]);
+  const [form, setForm] = useState({ matchType: "role", matchValue: "", scope: "all", formSlugs: new Set() });
+
+  useEffect(() => { load(); }, []);
+
+  async function load() {
+    const [blacklistRes, formsRes] = await Promise.all([
+      fetch("/api/staff/blacklist"),
+      fetch("/api/staff/forms-list"),
+    ]);
+    const blacklistData = await blacklistRes.json();
+    const formsData = await formsRes.json();
+    setEntries(blacklistData.blacklist || []);
+    setForms(formsData.forms || []);
+  }
+
+  function toggleSlug(slug) {
+    setForm((f) => {
+      const next = new Set(f.formSlugs);
+      if (next.has(slug)) next.delete(slug); else next.add(slug);
+      return { ...f, formSlugs: next };
+    });
+  }
+
+  async function add(e) {
+    e.preventDefault();
+    const res = await fetch("/api/staff/blacklist", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        matchType: form.matchType,
+        matchValue: form.matchValue,
+        scope: form.scope,
+        formSlugs: [...form.formSlugs],
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      alert("Couldn't add entry: " + (data.error || "unknown error"));
+      return;
+    }
+    setForm({ matchType: form.matchType, matchValue: "", scope: "all", formSlugs: new Set() });
+    await load();
+  }
+
+  async function remove(id) {
+    const res = await fetch(`/api/staff/blacklist/${id}`, { method: "DELETE" });
+    if (!res.ok) {
+      const data = await res.json();
+      alert("Couldn't remove entry: " + (data.error || "unknown error"));
+      return;
+    }
+    await load();
+  }
+
+  if (entries === null) return <p className="auth-hint">Loading...</p>;
+
+  return (
+    <div>
+      <p className="auth-hint">Blocked people/roles can't submit an application to the form(s) below - the button is hidden and the server refuses it either way.</p>
+      <form onSubmit={add} style={{ marginBottom: 24 }}>
+        <div className="posting-grid" style={{ marginBottom: 14 }}>
+          <div className="field-sm">
+            <label>Type</label>
+            <select value={form.matchType} onChange={(e) => setForm({ ...form, matchType: e.target.value })}>
+              <option value="role">Group role</option>
+              <option value="username">Username</option>
+            </select>
+          </div>
+          <div className="field-sm">
+            <label>{form.matchType === "role" ? "Exact role name" : "Roblox username"}</label>
+            <input value={form.matchValue} onChange={(e) => setForm({ ...form, matchValue: e.target.value })} required />
+          </div>
+        </div>
+
+        <div className="field-sm">
+          <label>Scope</label>
+          <select value={form.scope} onChange={(e) => setForm({ ...form, scope: e.target.value })}>
+            <option value="all">All forms</option>
+            <option value="specific">Specific form(s) only</option>
+          </select>
+        </div>
+
+        {form.scope === "specific" && (
+          <div className="field-sm">
+            <label>Which form(s)</label>
+            <div className="permission-group">
+              {forms.length === 0 ? (
+                <div style={{ fontSize: 12, color: "var(--muted)" }}>No forms created yet.</div>
+              ) : (
+                forms.map((f) => (
+                  <label key={f.slug} className="permission-checkbox">
+                    <input type="checkbox" checked={form.formSlugs.has(f.slug)} onChange={() => toggleSlug(f.slug)} />
+                    {f.title}
+                  </label>
+                ))
+              )}
+            </div>
+          </div>
+        )}
+
+        <button className="btn btn-primary" style={{ marginTop: 14 }}>Add to blacklist</button>
+      </form>
+
+      <div className="staff-table-wrap">
+        <table className="staff-table">
+          <thead><tr><th>Type</th><th>Value</th><th>Scope</th><th></th></tr></thead>
+          <tbody>
+            {entries.map((e) => (
+              <tr key={e.id}>
+                <td>{e.match_type === "role" ? "Role" : "Username"}</td>
+                <td>{e.match_value}</td>
+                <td>
+                  {e.scope === "all"
+                    ? <span className="tag">All forms</span>
+                    : (e.form_slugs || []).map((slug) => {
+                        const f = forms.find((x) => x.slug === slug);
+                        return <span className="tag" key={slug} style={{ marginRight: 6, marginBottom: 4, display: "inline-block" }}>{f?.title || slug}</span>;
+                      })}
                 </td>
                 <td><button className="btn btn-ghost btn-sm" onClick={() => remove(e.id)}>Remove</button></td>
               </tr>

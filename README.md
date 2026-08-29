@@ -403,3 +403,35 @@ field. For each slot, branch on which one is filled in:
 
 - `discordUserId` not empty → **Send a Direct Message** (as before).
 - `channelId` not empty → **Send a Message** to that channel ID instead.
+
+## 13. Per-form access and the application blacklist
+
+### 13.1 Run the migration
+
+Supabase → SQL Editor → paste `schema_blacklist.sql` → Run. No changes needed
+to any existing table for this - it's a new table on its own.
+
+### 13.2 Scoping Forms access to specific forms
+
+In **Whitelist**, the "Forms" permission group now has two ways to grant access:
+
+- **"All forms"** (the original checkbox) — create new forms, and manage every existing one.
+- **Specific form(s)** — a list of checkboxes (one per form that currently exists) right below it. Checking one only grants access to that single form: edit it, open/close/schedule it — but this person can't create brand-new forms, and the Forms tab only shows them the form(s) they were granted.
+
+Both can be combined (e.g. "All forms" gives everything anyway, so the specific
+checkboxes are mostly useful for people who should *only* touch one or two
+particular forms and nothing else).
+
+### 13.3 Blacklisting someone from applying
+
+New **"Blacklist"** tab in the Staff panel (needs the "Manage the application
+blacklist" permission). Add an entry the same way as the whitelist — by role
+or by username — and choose:
+
+- **All forms** — blocked from applying anywhere on the site.
+- **Specific form(s)** — blocked only from the form(s) you check.
+
+Enforcement happens both in the UI (the form shows "You're not eligible to
+apply to this position right now" instead of the application, so nobody
+wastes time filling it out) and on the server (the submit endpoint refuses it
+even if someone tries to bypass the UI).

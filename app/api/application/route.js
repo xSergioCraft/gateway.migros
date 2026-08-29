@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { verifySession, SESSION_COOKIE } from "@/lib/jwt";
+import { getGroupRole } from "@/lib/roblox";
+import { isBlacklistedFromForm } from "@/lib/blacklist";
 
 function getSessionUserId(req) {
   const token = req.cookies.get(SESSION_COOKIE)?.value;
@@ -17,6 +19,18 @@ export async function POST(req) {
   const { jobSlug, answers } = await req.json();
   if (!jobSlug || !answers) {
     return NextResponse.json({ error: "Missing fields." }, { status: 400 });
+  }
+
+  const { data: user } = await supabase.from("users").select("roblox_id, roblox_username").eq("id", userId).maybeSingle();
+  const groupRole = user ? await getGroupRole(user.roblox_id) : null;
+
+  const blocked = await isBlacklistedFromForm(supabase, {
+    robloxUsername: user?.roblox_username,
+    groupRole,
+    jobSlug,
+  });
+  if (blocked) {
+    return NextResponse.json({ error: "You're not eligible to apply to this position." }, { status: 403 });
   }
 
   const { error } = await supabase.from("applications").upsert(
