@@ -239,7 +239,7 @@ export default function Page() {
           <div className="brand-mark">M</div>
           <div>
             <div className="brand-name">Migros Corporation</div>
-            <div className="brand-sub">Careers Gateway</div>
+            <div className="brand-sub">Gateway</div>
           </div>
         </div>
         <div className="topbar-right">
@@ -251,6 +251,9 @@ export default function Page() {
               LOA
             </button>
           )}
+          <button className="btn btn-ghost btn-sm" onClick={() => setView("sessions")}>
+            Test
+          </button>
           {staff && (
             <button className="btn btn-ghost btn-sm" onClick={() => setView("staff")}>
               Staff panel
