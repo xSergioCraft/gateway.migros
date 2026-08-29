@@ -251,9 +251,6 @@ export default function Page() {
               LOA
             </button>
           )}
-          <button className="btn btn-ghost btn-sm" onClick={() => setView("sessions")}>
-            Test
-          </button>
           {staff && (
             <button className="btn btn-ghost btn-sm" onClick={() => setView("staff")}>
               Staff panel
@@ -2354,3 +2351,4 @@ function NewSessionForm({ onCreate, permissions }) {
     </form>
   );
 }
+
