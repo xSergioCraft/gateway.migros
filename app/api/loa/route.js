@@ -6,8 +6,11 @@ import { enqueueChannelNotification } from "@/lib/notify";
 import { buildLoaChannelMessage } from "@/lib/messageTemplates";
 import { logAudit } from "@/lib/audit";
 import { getStaffPermissions, hasPermission } from "@/lib/permissions";
+import { LOA_MAX_DURATION_DAYS, LOA_COOLDOWN_DAYS } from "@/lib/loaPolicy";
 
 export const dynamic = "force-dynamic";
+
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 export async function POST(req) {
   const token = req.cookies.get(SESSION_COOKIE)?.value;
@@ -18,8 +21,30 @@ export async function POST(req) {
   if (!startDate || !endDate || !reason?.trim()) {
     return NextResponse.json({ error: "Missing fields." }, { status: 400 });
   }
-  if (new Date(endDate) < new Date(startDate)) {
+
+  const start = new Date(startDate + "T00:00:00Z");
+  const end = new Date(endDate + "T00:00:00Z");
+  if (isNaN(start) || isNaN(end)) {
+    return NextResponse.json({ error: "Invalid dates." }, { status: 400 });
+  }
+  if (end < start) {
     return NextResponse.json({ error: "End date can't be before the start date." }, { status: 400 });
+  }
+
+  // Monday = 1, Sunday = 0 in UTC day-of-week.
+  if (start.getUTCDay() !== 1) {
+    return NextResponse.json({ error: "Your LOA must start on a Monday." }, { status: 400 });
+  }
+  if (end.getUTCDay() !== 0) {
+    return NextResponse.json({ error: "Your LOA must end on a Sunday." }, { status: 400 });
+  }
+
+  const durationDays = Math.round((end - start) / DAY_MS) + 1;
+  if (durationDays > LOA_MAX_DURATION_DAYS) {
+    return NextResponse.json(
+      { error: `A single LOA can be at most ${LOA_MAX_DURATION_DAYS} days. Longer breaks should be discussed with Human Resources directly.` },
+      { status: 400 }
+    );
   }
 
   const { data: user } = await supabase.from("users").select("*").eq("id", session.userId).maybeSingle();
@@ -30,6 +55,32 @@ export async function POST(req) {
   const permissions = await getStaffPermissions(supabase, { robloxUsername: user.roblox_username, groupRole: rank });
   if (!hasPermission(permissions, "loa.request")) {
     return NextResponse.json({ error: "You don't have permission to submit LOA requests." }, { status: 403 });
+  }
+
+  // Cooldown + "no stacking": look at this person's most recent non-rejected
+  // request. Block if it's still pending, still active, or its cooldown
+  // window (end date + LOA_COOLDOWN_DAYS) hasn't passed yet.
+  const { data: recent } = await supabase
+    .from("loa_requests")
+    .select("status, start_date, end_date")
+    .eq("user_id", user.id)
+    .neq("status", "rejected")
+    .order("submitted_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (recent) {
+    if (recent.status === "pending") {
+      return NextResponse.json({ error: "You already have a pending LOA request." }, { status: 409 });
+    }
+    const cooldownEnd = new Date(recent.end_date + "T00:00:00Z").getTime() + LOA_COOLDOWN_DAYS * DAY_MS;
+    if (Date.now() < cooldownEnd) {
+      const readyDate = new Date(cooldownEnd).toISOString().slice(0, 10);
+      return NextResponse.json(
+        { error: `You're still on LOA cooldown. You can submit a new request starting ${readyDate}.` },
+        { status: 409 }
+      );
+    }
   }
 
   const { data: loa, error } = await supabase

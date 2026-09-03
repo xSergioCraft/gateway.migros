@@ -435,3 +435,31 @@ Enforcement happens both in the UI (the form shows "You're not eligible to
 apply to this position right now" instead of the application, so nobody
 wastes time filling it out) and on the server (the submit endpoint refuses it
 even if someone tries to bypass the UI).
+
+## 14. LOA policy enforcement (fixed)
+
+The written requirements on the LOA page (Monday-start/Sunday-end, 30-day max,
+cooldown) weren't actually being checked before - they were just text. Now
+the server enforces:
+
+- **Start day / end day** — start must be a Monday, end must be a Sunday.
+- **Max duration** — `LOA_MAX_DURATION_DAYS` in `lib/loaPolicy.js` (default 30).
+- **Cooldown** — `LOA_COOLDOWN_DAYS` in `lib/loaPolicy.js` (default 14), counted
+  from the end date of their most recent non-rejected request. Also blocks a
+  new submission outright while a previous one is still pending.
+
+Change the two numbers in `lib/loaPolicy.js` to match your real policy - no
+other code needs to change.
+
+## 15. Reset a lost account (Accounts tab)
+
+New permission: **"Reset a user's account verification"** (Accounts group in
+Whitelist). Whoever has it gets an **"Accounts"** tab in the Staff panel:
+search by username, click **Reset verification**.
+
+This clears just their password and verified status - it's the same fix that
+used to require running SQL by hand in Supabase (`update users set verified =
+false, password_hash = null where ...`). Everything else on the account
+(applications, LOA history, session sign-ups, linked Discord ID) stays
+exactly as it was. The person then goes through "Create account" again -
+same Roblox bio-code step - to set a new password on their existing account.
