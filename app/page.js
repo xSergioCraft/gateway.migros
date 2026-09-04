@@ -1951,12 +1951,19 @@ function AccountsTab() {
   const [accounts, setAccounts] = useState(null);
   const [search, setSearch] = useState("");
   const [busyId, setBusyId] = useState(null);
+  const [loadError, setLoadError] = useState("");
 
   useEffect(() => { load(); }, []);
 
   async function load() {
+    setLoadError("");
     const res = await fetch("/api/staff/accounts");
     const data = await res.json();
+    if (!res.ok) {
+      setLoadError(data.error || "Couldn't load accounts.");
+      setAccounts([]);
+      return;
+    }
     setAccounts(data.accounts || []);
   }
 
@@ -1988,6 +1995,7 @@ function AccountsTab() {
         history, session sign-ups, and their linked Discord ID are untouched. They'll see "Create account" again
         and go through the bio-code step once more to set a new password.
       </p>
+      {loadError && <div className="auth-error">{loadError}</div>}
       <div className="field-sm" style={{ maxWidth: 320, marginBottom: 16 }}>
         <input placeholder="Search by username..." value={search} onChange={(e) => setSearch(e.target.value)} />
       </div>
