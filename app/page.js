@@ -2124,7 +2124,7 @@ function LoaPage({ authUser, staff, openProfile, onBack, onSubmitted }) {
 
       <div className="form-card" style={{ position: "static", maxWidth: 520 }}>
         <div className="form-card-head">
-          <h2>Request an LOA</h2>
+          <h2>Request LOA</h2>
           <p>Tell us when you'll be away and why.</p>
         </div>
         <div className="form-card-body">
