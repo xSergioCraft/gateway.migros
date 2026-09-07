@@ -770,9 +770,10 @@ function StaffPanel({ staff, onBack, onPostingsChanged }) {
   const perms = new Set(staff.permissions || []);
   const has = (p) => perms.has(p);
   const hasAnyForms = [...perms].some((p) => p === "forms.manage" || p.startsWith("forms.manage:"));
+  const hasAnyApplications = [...perms].some((p) => p === "applications.view" || /^applications\.(view|decide|delete):/.test(p));
 
   const TABS = [
-    { key: "applications", label: "Applications", visible: has("applications.view") },
+    { key: "applications", label: "Applications", visible: hasAnyApplications },
     { key: "loa", label: "LOA", visible: has("loa.view") },
     { key: "postings", label: "Forms", visible: hasAnyForms },
     { key: "blacklist", label: "Blacklist", visible: has("blacklist.manage") },
@@ -803,7 +804,7 @@ function StaffPanel({ staff, onBack, onPostingsChanged }) {
             ))}
           </div>
 
-          {tab === "applications" && has("applications.view") && <ApplicationsTab canDecide={has("applications.decide")} canDelete={has("applications.delete")} />}
+          {tab === "applications" && hasAnyApplications && <ApplicationsTab />}
           {tab === "loa" && has("loa.view") && <LoaTab canDecide={has("loa.decide")} canDelete={has("loa.delete")} />}
           {tab === "postings" && hasAnyForms && <PostingsTab onPostingsChanged={onPostingsChanged} />}
           {tab === "blacklist" && has("blacklist.manage") && <BlacklistTab />}
@@ -818,7 +819,7 @@ function StaffPanel({ staff, onBack, onPostingsChanged }) {
   );
 }
 
-function ApplicationsTab({ canDecide, canDelete }) {
+function ApplicationsTab() {
   const [apps, setApps] = useState(null);
   const [busyId, setBusyId] = useState(null);
   const [openId, setOpenId] = useState(null);
@@ -908,7 +909,7 @@ function ApplicationsTab({ canDecide, canDelete }) {
                         </div>
                       )}
 
-                      {canDecide && (
+                      {a.canDecide && (
                         <div className="field-sm">
                           <label>Note to include in the accept/reject DM (optional)</label>
                           <textarea
@@ -921,15 +922,18 @@ function ApplicationsTab({ canDecide, canDelete }) {
                       )}
 
                       <div className="staff-actions">
-                        {canDecide && (
+                        {a.canDecide && (
                           <>
                             <button className="btn btn-primary btn-sm" disabled={busyId === a.id} onClick={() => setStatus(a.id, "accepted")}>Accept</button>
                             <button className="btn btn-ghost btn-sm" disabled={busyId === a.id} onClick={() => setStatus(a.id, "rejected")}>Reject</button>
                             <button className="btn btn-ghost btn-sm" disabled={busyId === a.id} onClick={() => setStatus(a.id, "pending")}>Mark pending</button>
                           </>
                         )}
-                        {canDelete && (
+                        {a.canDelete && (
                           <button className="btn btn-ghost btn-sm" disabled={busyId === a.id} onClick={() => remove(a.id)}>Delete</button>
+                        )}
+                        {!a.canDecide && !a.canDelete && (
+                          <span style={{ fontSize: 12, color: "var(--muted)" }}>View only - no decide/delete permission for this form.</span>
                         )}
                       </div>
                     </div>
@@ -1730,6 +1734,13 @@ function WhitelistTab() {
       const f = forms.find((x) => x.slug === slug);
       return `Form: ${f?.title || slug}`;
     }
+    const appMatch = key.match(/^applications\.(view|decide|delete):(.+)/);
+    if (appMatch) {
+      const [, action, slug] = appMatch;
+      const f = forms.find((x) => x.slug === slug);
+      const actionLabel = { view: "View", decide: "Decide", delete: "Delete" }[action];
+      return `${f?.title || slug} — ${actionLabel}`;
+    }
     const p = catalog.find((c) => c.key === key);
     return p?.label || key;
   }
@@ -1781,6 +1792,34 @@ function WhitelistTab() {
                           </label>
                         );
                       })
+                    )}
+                  </div>
+                )}
+
+                {group === "Applications" && (
+                  <div style={{ marginTop: 8, paddingTop: 8, borderTop: "1px dashed var(--line)" }}>
+                    <div style={{ fontSize: 11.5, color: "var(--muted)", marginBottom: 6 }}>
+                      Or grant specific actions for one form's applications only (instead of the "all forms" checkboxes above):
+                    </div>
+                    {forms.length === 0 ? (
+                      <div style={{ fontSize: 12, color: "var(--muted)" }}>No forms created yet.</div>
+                    ) : (
+                      forms.map((f) => (
+                        <div key={f.slug} style={{ marginBottom: 8 }}>
+                          <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 3 }}>{f.title}</div>
+                          <div style={{ display: "flex", gap: 14 }}>
+                            {["view", "decide", "delete"].map((action) => {
+                              const key = `applications.${action}:${f.slug}`;
+                              return (
+                                <label key={key} className="permission-checkbox" style={{ marginBottom: 0 }}>
+                                  <input type="checkbox" checked={form.permissions.has(key)} onChange={() => togglePerm(key)} />
+                                  {action === "view" ? "View" : action === "decide" ? "Decide" : "Delete"}
+                                </label>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      ))
                     )}
                   </div>
                 )}

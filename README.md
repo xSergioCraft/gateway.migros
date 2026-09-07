@@ -463,3 +463,19 @@ false, password_hash = null where ...`). Everything else on the account
 (applications, LOA history, session sign-ups, linked Discord ID) stays
 exactly as it was. The person then goes through "Create account" again -
 same Roblox bio-code step - to set a new password on their existing account.
+
+## 16. Per-form permissions for Applications
+
+Same idea as section 13's per-form access for Forms, now applied to the
+Applications group in Whitelist. Below the three "all forms" checkboxes
+(View / Accept-reject / Delete), there's a per-form breakdown: for each
+existing form, three small checkboxes — **View**, **Decide**, **Delete** —
+that grant just that action for just that one form's submitted applications.
+
+Example: check only "View" next to "Public Affairs Applications" for someone,
+and they'll see that form's applications in the Applications tab, read the
+answers, but have no Accept/Reject/Delete buttons - a "View only" note shows
+instead. Everything is enforced server-side too, not just hidden in the UI.
+
+These stack with the "all forms" checkboxes and with each other (someone
+could have full access to one form and view-only on another, for instance).

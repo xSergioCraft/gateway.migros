@@ -2,14 +2,18 @@ import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { getStaffContext } from "@/lib/staffAuth";
 import { logAudit } from "@/lib/audit";
-import { hasPermission } from "@/lib/permissions";
+import { canDecideApplications, canDeleteApplications } from "@/lib/permissions";
 import { enqueueNotification } from "@/lib/notify";
 import { buildDecisionMessage } from "@/lib/messageTemplates";
 
 export async function PATCH(req, { params }) {
   const ctx = await getStaffContext(req);
-  if (!ctx || !hasPermission(ctx.permissions, "applications.decide")) {
-    return NextResponse.json({ error: "Not authorized" }, { status: 403 });
+  if (!ctx) return NextResponse.json({ error: "Not authorized" }, { status: 403 });
+
+  const { data: existing } = await supabase.from("applications").select("job_slug").eq("id", params.id).maybeSingle();
+  if (!existing) return NextResponse.json({ error: "Application not found." }, { status: 404 });
+  if (!canDecideApplications(ctx.permissions, existing.job_slug)) {
+    return NextResponse.json({ error: "Not authorized for this form's applications." }, { status: 403 });
   }
 
   const { status, note } = await req.json();
@@ -57,15 +61,17 @@ export async function PATCH(req, { params }) {
 
 export async function DELETE(req, { params }) {
   const ctx = await getStaffContext(req);
-  if (!ctx || !hasPermission(ctx.permissions, "applications.delete")) {
-    return NextResponse.json({ error: "Not authorized" }, { status: 403 });
-  }
+  if (!ctx) return NextResponse.json({ error: "Not authorized" }, { status: 403 });
 
   const { data: application } = await supabase
     .from("applications")
     .select("job_slug")
     .eq("id", params.id)
     .maybeSingle();
+  if (!application) return NextResponse.json({ error: "Application not found." }, { status: 404 });
+  if (!canDeleteApplications(ctx.permissions, application.job_slug)) {
+    return NextResponse.json({ error: "Not authorized for this form's applications." }, { status: 403 });
+  }
 
   const { error } = await supabase.from("applications").delete().eq("id", params.id);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
