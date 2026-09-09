@@ -4,6 +4,7 @@ import { getStaffContext } from "@/lib/staffAuth";
 import { hasPermission, canHostSessionType } from "@/lib/permissions";
 import { logAudit } from "@/lib/audit";
 import { shapeSession } from "@/lib/sessions";
+import { ensureRecurringSessionsGenerated } from "@/lib/recurrence";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +13,8 @@ export async function GET(req) {
   if (!ctx || !hasPermission(ctx.permissions, "sessions.manage")) {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
+
+  await ensureRecurringSessionsGenerated(supabase);
 
   const { data: sessions, error } = await supabase
     .from("sessions")

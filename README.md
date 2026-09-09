@@ -479,3 +479,61 @@ instead. Everything is enforced server-side too, not just hidden in the UI.
 
 These stack with the "all forms" checkboxes and with each other (someone
 could have full access to one form and view-only on another, for instance).
+
+## 17. Sessions: manual status, recurring sessions, and a redesigned board
+
+### 17.1 Run the migration
+
+Supabase → SQL Editor → paste `schema_sessions_v2.sql` → Run.
+
+### 17.2 Manual status override
+
+In the Sessions tab, click any session card to open its detail panel. The
+**Status** dropdown lets you force it to Scheduled / In Progress / Completed
+regardless of what the clock says - useful if a session runs long, starts
+early, or you just want to reflect reality manually. Pick "Automatic" to go
+back to the normal time-based behavior. This also feeds the same Discord DM
+system from section 11 - forcing a session to "In Progress" sends the
+"starting now" DM to everyone signed up, same as if it had started naturally.
+
+Cancelling is still its own separate action (the "Cancel session" button) -
+it's not part of the status dropdown, since it also affects RSVPs and
+notifications differently than the three time-based states.
+
+### 17.3 Recurring sessions
+
+New **"Recurring"** sub-tab inside Sessions. Create one with a type, title,
+host, day of the week, and a time - **entered in UTC**, labelled clearly in
+the form to avoid the kind of timezone mixup we hit earlier with Maintenance
+mode. It then keeps real sessions auto-generated about 4 weeks into the
+future at all times, with no cron job needed - generation happens quietly
+whenever anyone loads the schedule (public board or staff panel), and it's
+safe to run repeatedly (never creates duplicates for the same week).
+
+Pausing a recurrence stops new occurrences from being made; sessions already
+generated stay as they are. Deleting works the same way - it doesn't retroactively
+touch anything already on the calendar.
+
+### 17.4 Redesigned Sessions board (Staff panel)
+
+The old plain table is now a proper board, inspired by the layout you shared:
+
+- A **week strip** to jump between days, with Today/←/→ controls.
+- A **legend** with a colored dot per session type, plus a **"Show my
+  sessions only"** filter (matches you as host or co-host).
+- **Columns per type** (only the types that have something on the selected
+  day), each a stack of cards sorted by time.
+- Clicking a card opens the **detail panel** below: host/co-host chips,
+  the status control, cancel/reinstate, delete, and who's signed up.
+
+One adaptation from your screenshot on purpose: everything uses this site's
+existing light navy/amber theme rather than a dark theme, to stay visually
+consistent with the rest of the gateway (careers page, LOA, etc.) instead of
+having one section look like a different app.
+
+### 17.5 Nicer host/co-host display everywhere
+
+Both the public Schedule Board and the new staff board now show the host and
+each co-host as small colored chips with an initials avatar bubble (a
+different color per person, generated from their username) instead of a
+plain "Hosted by @x & @y" sentence.

@@ -808,7 +808,7 @@ function StaffPanel({ staff, onBack, onPostingsChanged }) {
           {tab === "loa" && has("loa.view") && <LoaTab canDecide={has("loa.decide")} canDelete={has("loa.delete")} />}
           {tab === "postings" && hasAnyForms && <PostingsTab onPostingsChanged={onPostingsChanged} />}
           {tab === "blacklist" && has("blacklist.manage") && <BlacklistTab />}
-          {tab === "sessions" && has("sessions.manage") && <SessionsTab permissions={perms} />}
+          {tab === "sessions" && has("sessions.manage") && <SessionsTab permissions={perms} myUsername={staff.username} />}
           {tab === "whitelist" && has("whitelist.manage") && <WhitelistTab />}
           {tab === "maintenance" && has("maintenance.manage") && <MaintenanceTab />}
           {tab === "accounts" && has("accounts.reset_verification") && <AccountsTab />}
@@ -2245,6 +2245,37 @@ function SessionsBoard({ sessions, authUser, onToggleRsvp, openProfile, onBack }
   );
 }
 
+const AVATAR_COLORS = ["#1B2A4A", "#B9822A", "#2F8F6C", "#7A4FB5", "#C4483C", "#2E6E9E"];
+function avatarColor(name) {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
+  return AVATAR_COLORS[hash % AVATAR_COLORS.length];
+}
+
+function Avatar({ username, size = 22 }) {
+  const initial = (username || "?")[0]?.toUpperCase() || "?";
+  return (
+    <span
+      className="avatar-bubble"
+      style={{ width: size, height: size, fontSize: size * 0.46, background: avatarColor(username || "") }}
+      title={"@" + username}
+    >
+      {initial}
+    </span>
+  );
+}
+
+function HostRow({ hostUsername, coHosts }) {
+  return (
+    <div className="host-row">
+      <span className="host-chip"><Avatar username={hostUsername} size={18} />@{hostUsername}</span>
+      {(coHosts || []).map((c) => (
+        <span className="cohost-chip" key={c}><Avatar username={c} size={18} />@{c}</span>
+      ))}
+    </div>
+  );
+}
+
 function SessionCard({ s, authUser, onToggleRsvp, openProfile, readOnly }) {
   const full = s.capacity != null && s.rsvpCount >= s.capacity && !s.iAmGoing;
   return (
@@ -2258,9 +2289,7 @@ function SessionCard({ s, authUser, onToggleRsvp, openProfile, readOnly }) {
           </div>
           <span className={"status-pill " + s.status}>{SESSION_STATUS_LABEL[s.status]}</span>
         </div>
-        <p className="job-meta">
-          Hosted by @{s.hostUsername}{s.coHosts?.length ? " & " + s.coHosts.map((h) => "@" + h).join(", ") : ""}
-        </p>
+        <HostRow hostUsername={s.hostUsername} coHosts={s.coHosts} />
         <div className="job-foot">
           <span className="job-req">
             {formatWhen(s)} · {s.durationMinutes}m {s.capacity != null && `· ${s.rsvpCount}/${s.capacity} spots`}
@@ -2284,126 +2313,309 @@ function SessionCard({ s, authUser, onToggleRsvp, openProfile, readOnly }) {
   );
 }
 
-function SessionsTab({ permissions }) {
+const TYPE_COLOR = {
+  training: "#D9539B",
+  shift: "#C4483C",
+  event: "#2F8F6C",
+  promotional_shift: "#B9822A",
+};
+
+const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+function startOfWeek(d) {
+  const date = new Date(d);
+  const day = date.getDay();
+  const diff = (day === 0 ? -6 : 1) - day; // shift back to Monday
+  date.setDate(date.getDate() + diff);
+  date.setHours(0, 0, 0, 0);
+  return date;
+}
+
+function SessionsTab({ permissions, myUsername }) {
+  const [subTab, setSubTab] = useState("board"); // "board" | "recurring"
   const [sessions, setSessions] = useState(null);
-  const [showForm, setShowForm] = useState(false);
-  const [attendeesFor, setAttendeesFor] = useState(null);
-  const [attendees, setAttendees] = useState([]);
+  const [recurrences, setRecurrences] = useState(null);
+  const [showNewSession, setShowNewSession] = useState(false);
+  const [showNewRecurring, setShowNewRecurring] = useState(false);
+  const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
+  const [selectedDay, setSelectedDay] = useState(() => new Date());
+  const [showMineOnly, setShowMineOnly] = useState(false);
+  const [selectedId, setSelectedId] = useState(null);
+  const [attendees, setAttendees] = useState(null);
 
   useEffect(() => { load(); }, []);
 
   async function load() {
-    const res = await fetch("/api/staff/sessions");
-    const data = await res.json();
-    setSessions(data.sessions || []);
+    const [sRes, rRes] = await Promise.all([
+      fetch("/api/staff/sessions"),
+      fetch("/api/staff/session-recurrences"),
+    ]);
+    const sData = await sRes.json();
+    const rData = await rRes.json();
+    setSessions(sData.sessions || []);
+    setRecurrences(rData.recurrences || []);
   }
 
-  async function handleCreate(payload) {
+  async function createSession(payload) {
     const res = await fetch("/api/staff/sessions", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
     const data = await res.json();
-    if (!res.ok) {
-      alert("Couldn't create session: " + (data.error || "unknown error"));
-      return;
-    }
-    setShowForm(false);
+    if (!res.ok) { alert("Couldn't create session: " + (data.error || "unknown error")); return; }
+    setShowNewSession(false);
     await load();
   }
 
-  async function cancel(id) {
+  async function createRecurrence(payload) {
+    const res = await fetch("/api/staff/session-recurrences", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok) { alert("Couldn't create recurring session: " + (data.error || "unknown error")); return; }
+    setShowNewRecurring(false);
+    await load();
+  }
+
+  async function toggleRecurrence(id, active) {
+    const res = await fetch(`/api/staff/session-recurrences/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ active }),
+    });
+    if (!res.ok) { const d = await res.json(); alert("Couldn't update: " + (d.error || "unknown error")); return; }
+    await load();
+  }
+
+  async function deleteRecurrence(id) {
+    if (!confirm("Stop this recurring session? Sessions already generated from it are kept - this just stops making new ones.")) return;
+    const res = await fetch(`/api/staff/session-recurrences/${id}`, { method: "DELETE" });
+    if (!res.ok) { const d = await res.json(); alert("Couldn't delete: " + (d.error || "unknown error")); return; }
+    await load();
+  }
+
+  async function act(id, action, extra) {
     const res = await fetch(`/api/staff/sessions/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ action: "cancel" }),
+      body: JSON.stringify({ action, ...extra }),
     });
-    if (!res.ok) {
-      const data = await res.json();
-      alert("Couldn't cancel session: " + (data.error || "unknown error"));
-      return;
-    }
+    if (!res.ok) { const d = await res.json(); alert("Couldn't update session: " + (d.error || "unknown error")); return; }
     await load();
   }
 
   async function remove(id) {
     if (!confirm("Delete this session permanently? This can't be undone.")) return;
     const res = await fetch(`/api/staff/sessions/${id}`, { method: "DELETE" });
-    if (!res.ok) {
-      const data = await res.json();
-      alert("Couldn't delete session: " + (data.error || "unknown error"));
-      return;
-    }
+    if (!res.ok) { const d = await res.json(); alert("Couldn't delete: " + (d.error || "unknown error")); return; }
+    setSelectedId(null);
     await load();
   }
 
-  async function viewAttendees(id) {
-    if (attendeesFor === id) { setAttendeesFor(null); return; }
+  async function selectSession(id) {
+    if (selectedId === id) { setSelectedId(null); return; }
+    setSelectedId(id);
+    setAttendees(null);
     const res = await fetch(`/api/staff/sessions/${id}`);
     const data = await res.json();
     setAttendees(data.attendees || []);
-    setAttendeesFor(id);
   }
 
-  if (sessions === null) return <p className="auth-hint">Loading...</p>;
+  if (sessions === null || recurrences === null) return <p className="auth-hint">Loading...</p>;
+
+  const weekDays = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(weekStart);
+    d.setDate(d.getDate() + i);
+    return d;
+  });
+
+  const dayKey = selectedDay.toDateString();
+  let daySessions = sessions.filter((s) => new Date(s.startsAt).toDateString() === dayKey);
+  if (showMineOnly) {
+    daySessions = daySessions.filter((s) => s.hostUsername === myUsername || (s.coHosts || []).includes(myUsername));
+  }
+  const columns = Object.keys(TYPE_LABEL).filter((t) => daySessions.some((s) => s.type === t));
+  const selected = sessions.find((s) => s.id === selectedId);
 
   return (
     <div>
       <div className="staff-actions" style={{ marginBottom: 16 }}>
-        <button className="btn btn-amber btn-sm" onClick={() => setShowForm((v) => !v)}>
-          {showForm ? "Cancel" : "+ New session"}
-        </button>
+        <button className={"staff-tab" + (subTab === "board" ? " active" : "")} onClick={() => setSubTab("board")}>Board</button>
+        <button className={"staff-tab" + (subTab === "recurring" ? " active" : "")} onClick={() => setSubTab("recurring")}>Recurring</button>
+        <span style={{ flex: 1 }} />
+        {subTab === "board" ? (
+          <button className="btn btn-amber btn-sm" onClick={() => { setShowNewSession((v) => !v); setShowNewRecurring(false); }}>
+            {showNewSession ? "Cancel" : "+ New session"}
+          </button>
+        ) : (
+          <button className="btn btn-amber btn-sm" onClick={() => { setShowNewRecurring((v) => !v); setShowNewSession(false); }}>
+            {showNewRecurring ? "Cancel" : "+ New recurring session"}
+          </button>
+        )}
       </div>
 
-      {showForm && <NewSessionForm onCreate={handleCreate} permissions={permissions} />}
+      {showNewSession && <NewSessionForm onCreate={createSession} permissions={permissions} />}
+      {showNewRecurring && <RecurringSessionForm onCreate={createRecurrence} permissions={permissions} />}
 
-      <div className="staff-table-wrap">
-        <table className="staff-table">
-          <thead>
-            <tr><th>Type</th><th>Title</th><th>Host</th><th>When</th><th>Status</th><th></th></tr>
-          </thead>
-          <tbody>
-            {sessions.map((s) => (
-              <Fragment key={s.id}>
-                <tr>
-                  <td>{TYPE_LABEL[s.type] || s.type}</td>
-                  <td>{s.title}</td>
-                  <td>@{s.hostUsername}</td>
-                  <td>{new Date(s.startsAt).toLocaleString()}</td>
-                  <td><span className={"status-chip " + s.status}>{s.status}</span></td>
-                  <td>
-                    <div className="staff-actions">
-                      <button className="btn btn-ghost btn-sm" onClick={() => viewAttendees(s.id)}>
-                        {attendeesFor === s.id ? "Hide" : `View (${s.rsvpCount})`}
-                      </button>
-                      {s.status !== "cancelled" && s.status !== "completed" && (
-                        <button className="btn btn-ghost btn-sm" onClick={() => cancel(s.id)}>Cancel</button>
-                      )}
-                      {(s.status === "cancelled" || s.status === "completed") && (
-                        <button className="btn btn-ghost btn-sm" onClick={() => remove(s.id)}>Delete</button>
-                      )}
-                    </div>
-                  </td>
-                </tr>
-                {attendeesFor === s.id && (
-                  <tr>
-                    <td colSpan={6}>
-                      <div className="answers-box">
-                        {attendees.length === 0 ? (
-                          <span style={{ color: "var(--muted)", fontSize: 13 }}>No one has signed up for notifications yet.</span>
-                        ) : (
-                          attendees.map((a, i) => <span key={i} className="mono" style={{ marginRight: 10 }}>@{a}</span>)
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                )}
-              </Fragment>
+      {subTab === "recurring" ? (
+        <RecurringList recurrences={recurrences} onToggle={toggleRecurrence} onDelete={deleteRecurrence} />
+      ) : (
+        <>
+          <div className="week-strip">
+            {weekDays.map((d) => {
+              const isSelected = d.toDateString() === selectedDay.toDateString();
+              const isToday = d.toDateString() === new Date().toDateString();
+              return (
+                <button
+                  key={d.toISOString()}
+                  className={"week-day" + (isSelected ? " selected" : "") + (isToday ? " today" : "")}
+                  onClick={() => setSelectedDay(d)}
+                >
+                  <span className="week-day-label">{WEEKDAY_LABELS[d.getDay()]}</span>
+                  <span className="week-day-num">{d.getDate()}</span>
+                </button>
+              );
+            })}
+            <div style={{ display: "flex", gap: 6, marginLeft: 12 }}>
+              <button className="btn btn-ghost btn-sm" onClick={() => { const w = new Date(weekStart); w.setDate(w.getDate() - 7); setWeekStart(w); }}>&larr;</button>
+              <button className="btn btn-ghost btn-sm" onClick={() => { setWeekStart(startOfWeek(new Date())); setSelectedDay(new Date()); }}>Today</button>
+              <button className="btn btn-ghost btn-sm" onClick={() => { const w = new Date(weekStart); w.setDate(w.getDate() + 7); setWeekStart(w); }}>&rarr;</button>
+            </div>
+          </div>
+
+          <div className="session-legend">
+            <label className="permission-checkbox" style={{ marginBottom: 0, marginRight: 14 }}>
+              <input type="checkbox" checked={showMineOnly} onChange={(e) => setShowMineOnly(e.target.checked)} />
+              Show my sessions only
+            </label>
+            {Object.entries(TYPE_LABEL).map(([key, label]) => (
+              <span key={key} className="legend-chip">
+                <span className="legend-dot" style={{ background: TYPE_COLOR[key] }}></span>{label}
+              </span>
             ))}
-          </tbody>
-        </table>
-      </div>
+          </div>
+
+          {columns.length === 0 ? (
+            <p className="auth-hint">No sessions on this day.</p>
+          ) : (
+            <div className="session-columns">
+              {columns.map((type) => (
+                <div className="session-column" key={type}>
+                  <div className="session-column-head">
+                    <span className="legend-dot" style={{ background: TYPE_COLOR[type] }}></span>
+                    {TYPE_LABEL[type]}
+                  </div>
+                  {daySessions
+                    .filter((s) => s.type === type)
+                    .sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt))
+                    .map((s) => (
+                      <button
+                        key={s.id}
+                        className={"session-mini-card" + (selectedId === s.id ? " selected" : "")}
+                        style={{ borderLeftColor: TYPE_COLOR[type] }}
+                        onClick={() => selectSession(s.id)}
+                      >
+                        <div className="session-mini-time">
+                          {new Date(s.startsAt).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
+                          {s.statusOverride && <span className="tag" style={{ marginLeft: 6 }}>forced: {s.statusOverride}</span>}
+                        </div>
+                        <div className="session-mini-title">{s.title}</div>
+                        <div className="session-mini-foot">
+                          {s.status === "cancelled" ? (
+                            <span className="status-chip cancelled">cancelled</span>
+                          ) : (
+                            <span style={{ fontSize: 11.5, color: "var(--muted)" }}>
+                              {s.rsvpCount} signed up{s.capacity != null ? `/${s.capacity}` : ""}
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    ))}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {selected && (
+            <div className="session-detail">
+              <div className="card-head">
+                <h3 style={{ margin: 0, fontSize: 15 }}>{selected.title}</h3>
+                <button className="btn btn-ghost btn-sm" onClick={() => setSelectedId(null)}>Close</button>
+              </div>
+              <HostRow hostUsername={selected.hostUsername} coHosts={selected.coHosts} />
+              <p style={{ fontSize: 13, color: "var(--muted)", margin: "6px 0 14px" }}>
+                {new Date(selected.startsAt).toLocaleString()} · {selected.durationMinutes}m
+                {selected.capacity != null && ` · capacity ${selected.capacity}`}
+              </p>
+
+              <div className="field-sm" style={{ maxWidth: 280 }}>
+                <label>Status</label>
+                <select
+                  value={selected.statusOverride || "auto"}
+                  onChange={(e) => act(selected.id, "set_status", { status: e.target.value === "auto" ? null : e.target.value })}
+                >
+                  <option value="auto">Automatic (based on time)</option>
+                  <option value="scheduled">Force: Scheduled</option>
+                  <option value="in_progress">Force: In Progress</option>
+                  <option value="completed">Force: Completed</option>
+                </select>
+              </div>
+
+              <div className="staff-actions" style={{ marginTop: 12 }}>
+                {selected.status !== "cancelled" ? (
+                  <button className="btn btn-ghost btn-sm" onClick={() => act(selected.id, "cancel")}>Cancel session</button>
+                ) : (
+                  <button className="btn btn-ghost btn-sm" onClick={() => act(selected.id, "reinstate")}>Reinstate</button>
+                )}
+                <button className="btn btn-danger btn-sm" onClick={() => remove(selected.id)}>Delete</button>
+              </div>
+
+              <div className="answers-box" style={{ marginTop: 14 }}>
+                <div className="answer-q">SIGNED UP ({attendees?.length ?? "..."})</div>
+                {attendees === null ? (
+                  <span style={{ fontSize: 12.5, color: "var(--muted)" }}>Loading...</span>
+                ) : attendees.length === 0 ? (
+                  <span style={{ fontSize: 12.5, color: "var(--muted)" }}>Nobody yet.</span>
+                ) : (
+                  attendees.map((a, i) => <span key={i} className="mono" style={{ marginRight: 10 }}>@{a}</span>)
+                )}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function RecurringList({ recurrences, onToggle, onDelete }) {
+  if (recurrences.length === 0) return <p className="auth-hint">No recurring sessions set up yet.</p>;
+  return (
+    <div className="staff-table-wrap">
+      <table className="staff-table">
+        <thead><tr><th>Type</th><th>Title</th><th>Host</th><th>Every</th><th>Time (UTC)</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          {recurrences.map((r) => (
+            <tr key={r.id}>
+              <td><span className="legend-dot" style={{ background: TYPE_COLOR[r.type], marginRight: 6 }}></span>{TYPE_LABEL[r.type]}</td>
+              <td>{r.title}</td>
+              <td>@{r.host_username}</td>
+              <td>{WEEKDAY_LABELS[r.day_of_week]}</td>
+              <td className="mono">{r.time_of_day}</td>
+              <td>{r.active ? <span className="tag">active</span> : <span className="tag" style={{ background: "rgba(92,100,120,.15)", color: "var(--muted)" }}>paused</span>}</td>
+              <td>
+                <div className="staff-actions">
+                  <button className="btn btn-ghost btn-sm" onClick={() => onToggle(r.id, !r.active)}>{r.active ? "Pause" : "Resume"}</button>
+                  <button className="btn btn-danger btn-sm" onClick={() => onDelete(r.id)}>Delete</button>
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
@@ -2415,10 +2627,12 @@ const SESSION_TYPES = [
   { value: "promotional_shift", label: "Promotional Shift", permKey: "sessions.host.promotional_shift" },
 ];
 
+function useAllowedTypes(permissions) {
+  return SESSION_TYPES.filter((t) => permissions?.has(t.permKey) || permissions?.has("sessions.host.all"));
+}
+
 function NewSessionForm({ onCreate, permissions }) {
-  const allowedTypes = SESSION_TYPES.filter(
-    (t) => permissions?.has(t.permKey) || permissions?.has("sessions.host.all")
-  );
+  const allowedTypes = useAllowedTypes(permissions);
 
   const [form, setForm] = useState({
     type: allowedTypes[0]?.value || "training",
@@ -2469,3 +2683,66 @@ function NewSessionForm({ onCreate, permissions }) {
   );
 }
 
+function RecurringSessionForm({ onCreate, permissions }) {
+  const allowedTypes = useAllowedTypes(permissions);
+
+  const [form, setForm] = useState({
+    type: allowedTypes[0]?.value || "training",
+    title: "",
+    hostUsername: "",
+    coHostsText: "",
+    dayOfWeek: 1,
+    timeOfDay: "19:00",
+    durationMinutes: 60,
+    capacity: "",
+  });
+
+  function submit(e) {
+    e.preventDefault();
+    const coHosts = form.coHostsText.split(",").map((s) => s.trim()).filter(Boolean);
+    onCreate({
+      type: form.type,
+      title: form.title,
+      hostUsername: form.hostUsername,
+      coHosts,
+      dayOfWeek: Number(form.dayOfWeek),
+      timeOfDay: form.timeOfDay,
+      durationMinutes: Number(form.durationMinutes) || 60,
+      capacity: form.capacity ? Number(form.capacity) : null,
+    });
+  }
+
+  if (allowedTypes.length === 0) {
+    return <p className="auth-hint">You don't have permission to host any session type yet. Ask an admin to grant one in the Whitelist tab.</p>;
+  }
+
+  return (
+    <form className="posting-form" onSubmit={submit}>
+      <p className="auth-hint" style={{ marginTop: 0 }}>
+        This creates a new session automatically every week on the day/time below - kept generated about 4 weeks
+        ahead at all times. Time is in <b>UTC</b> (not your local time) to keep it unambiguous.
+      </p>
+      <div className="posting-grid">
+        <div className="field-sm">
+          <label>Type</label>
+          <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
+            {allowedTypes.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+          </select>
+        </div>
+        <div className="field-sm"><label>Title</label><input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required /></div>
+        <div className="field-sm"><label>Host (username)</label><input value={form.hostUsername} onChange={(e) => setForm({ ...form, hostUsername: e.target.value })} required /></div>
+        <div className="field-sm"><label>Co-hosts (comma-separated)</label><input value={form.coHostsText} onChange={(e) => setForm({ ...form, coHostsText: e.target.value })} /></div>
+        <div className="field-sm">
+          <label>Repeats every</label>
+          <select value={form.dayOfWeek} onChange={(e) => setForm({ ...form, dayOfWeek: e.target.value })}>
+            {WEEKDAY_LABELS.map((label, idx) => <option key={idx} value={idx}>{label}</option>)}
+          </select>
+        </div>
+        <div className="field-sm"><label>Time (UTC)</label><input type="time" value={form.timeOfDay} onChange={(e) => setForm({ ...form, timeOfDay: e.target.value })} required /></div>
+        <div className="field-sm"><label>Duration (minutes)</label><input type="number" value={form.durationMinutes} onChange={(e) => setForm({ ...form, durationMinutes: e.target.value })} /></div>
+        <div className="field-sm"><label>Capacity (empty = unlimited)</label><input type="number" value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} /></div>
+      </div>
+      <button className="btn btn-primary">Create recurring session</button>
+    </form>
+  );
+}

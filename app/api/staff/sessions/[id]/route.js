@@ -25,6 +25,12 @@ export async function PATCH(req, { params }) {
   } else if (body.action === "reinstate") {
     updates.cancelled = false;
     action = "session_reinstated";
+  } else if (body.action === "set_status") {
+    if (body.status !== null && !["scheduled", "in_progress", "completed"].includes(body.status)) {
+      return NextResponse.json({ error: "Invalid status." }, { status: 400 });
+    }
+    updates.status_override = body.status || null;
+    action = "session_status_overridden";
   } else {
     // regular field edit
     if (body.title) updates.title = body.title;
