@@ -44,7 +44,7 @@ export async function POST(req) {
   }
 
   const body = await req.json();
-  const { type, title, hostUsername, coHosts, startsAt, durationMinutes, capacity } = body;
+  const { type, title, description, hostUsername, coHosts, startsAt, durationMinutes, capacity } = body;
 
   if (!type || !title || !hostUsername || !startsAt) {
     return NextResponse.json({ error: "Missing fields." }, { status: 400 });
@@ -62,6 +62,7 @@ export async function POST(req) {
     .insert({
       type,
       title,
+      description: description || null,
       host_username: hostUsername,
       co_hosts: coHosts || [],
       starts_at: new Date(startsAt).toISOString(),

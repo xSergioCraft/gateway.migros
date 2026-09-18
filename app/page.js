@@ -2104,6 +2104,7 @@ const TYPE_LABEL = {
 const SESSION_STATUS_LABEL = {
   scheduled: "SCHEDULED",
   in_progress: "IN PROGRESS",
+  delayed: "DELAYED",
   completed: "COMPLETED",
   cancelled: "CANCELLED",
 };
@@ -2279,16 +2280,17 @@ function HostRow({ hostUsername, coHosts }) {
 function SessionCard({ s, authUser, onToggleRsvp, openProfile, readOnly }) {
   const full = s.capacity != null && s.rsvpCount >= s.capacity && !s.iAmGoing;
   return (
-    <div className="job-card">
-      <div className="job-stub"></div>
+    <div className="job-card session-card">
+      <div className="job-stub" style={{ background: TYPE_COLOR[s.type] || "var(--navy)" }}></div>
       <div className="job-body">
         <div className="job-top">
           <div>
-            <p className="job-dept">{TYPE_LABEL[s.type] || s.type}</p>
+            <p className="job-dept" style={{ color: TYPE_COLOR[s.type] || "var(--amber-deep)" }}>{TYPE_LABEL[s.type] || s.type}</p>
             <p className="job-title">{s.title}</p>
           </div>
           <span className={"status-pill " + s.status}>{SESSION_STATUS_LABEL[s.status]}</span>
         </div>
+        {s.description && <p className="session-description">{s.description}</p>}
         <HostRow hostUsername={s.hostUsername} coHosts={s.coHosts} />
         <div className="job-foot">
           <span className="job-req">
@@ -2342,6 +2344,7 @@ function SessionsTab({ permissions, myUsername }) {
   const [showMineOnly, setShowMineOnly] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
   const [attendees, setAttendees] = useState(null);
+  const [descDraft, setDescDraft] = useState("");
 
   useEffect(() => { load(); }, []);
 
@@ -2419,9 +2422,21 @@ function SessionsTab({ permissions, myUsername }) {
     if (selectedId === id) { setSelectedId(null); return; }
     setSelectedId(id);
     setAttendees(null);
+    const found = sessions.find((s) => s.id === id);
+    setDescDraft(found?.description || "");
     const res = await fetch(`/api/staff/sessions/${id}`);
     const data = await res.json();
     setAttendees(data.attendees || []);
+  }
+
+  async function saveDescription(id) {
+    const res = await fetch(`/api/staff/sessions/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ description: descDraft }),
+    });
+    if (!res.ok) { const d = await res.json(); alert("Couldn't save description: " + (d.error || "unknown error")); return; }
+    await load();
   }
 
   if (sessions === null || recurrences === null) return <p className="auth-hint">Loading...</p>;
@@ -2560,8 +2575,15 @@ function SessionsTab({ permissions, myUsername }) {
                   <option value="auto">Automatic (based on time)</option>
                   <option value="scheduled">Force: Scheduled</option>
                   <option value="in_progress">Force: In Progress</option>
+                  <option value="delayed">Force: Delayed</option>
                   <option value="completed">Force: Completed</option>
                 </select>
+              </div>
+
+              <div className="field-sm">
+                <label>Description (shown on the public board and in-game)</label>
+                <textarea rows={3} value={descDraft} onChange={(e) => setDescDraft(e.target.value)} />
+                <button className="btn btn-ghost btn-sm" style={{ marginTop: 6 }} onClick={() => saveDescription(selected.id)}>Save description</button>
               </div>
 
               <div className="staff-actions" style={{ marginTop: 12 }}>
@@ -2637,6 +2659,7 @@ function NewSessionForm({ onCreate, permissions }) {
   const [form, setForm] = useState({
     type: allowedTypes[0]?.value || "training",
     title: "",
+    description: "",
     hostUsername: "",
     coHostsText: "",
     startsAt: "",
@@ -2650,6 +2673,7 @@ function NewSessionForm({ onCreate, permissions }) {
     onCreate({
       type: form.type,
       title: form.title,
+      description: form.description,
       hostUsername: form.hostUsername,
       coHosts,
       startsAt: new Date(form.startsAt).toISOString(),
@@ -2672,6 +2696,10 @@ function NewSessionForm({ onCreate, permissions }) {
           </select>
         </div>
         <div className="field-sm"><label>Title</label><input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required /></div>
+        <div className="field-sm" style={{ gridColumn: "1 / -1" }}>
+          <label>Description (optional — shown on the public board and in-game)</label>
+          <textarea rows={2} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+        </div>
         <div className="field-sm"><label>Host (username)</label><input value={form.hostUsername} onChange={(e) => setForm({ ...form, hostUsername: e.target.value })} required /></div>
         <div className="field-sm"><label>Co-hosts (comma-separated)</label><input value={form.coHostsText} onChange={(e) => setForm({ ...form, coHostsText: e.target.value })} /></div>
         <div className="field-sm"><label>Date & time</label><input type="datetime-local" value={form.startsAt} onChange={(e) => setForm({ ...form, startsAt: e.target.value })} required /></div>

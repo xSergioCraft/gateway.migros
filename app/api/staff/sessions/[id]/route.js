@@ -26,7 +26,7 @@ export async function PATCH(req, { params }) {
     updates.cancelled = false;
     action = "session_reinstated";
   } else if (body.action === "set_status") {
-    if (body.status !== null && !["scheduled", "in_progress", "completed"].includes(body.status)) {
+    if (body.status !== null && !["scheduled", "in_progress", "completed", "delayed"].includes(body.status)) {
       return NextResponse.json({ error: "Invalid status." }, { status: 400 });
     }
     updates.status_override = body.status || null;
@@ -34,6 +34,7 @@ export async function PATCH(req, { params }) {
   } else {
     // regular field edit
     if (body.title) updates.title = body.title;
+    if (body.description !== undefined) updates.description = body.description || null;
     if (body.hostUsername) updates.host_username = body.hostUsername;
     if (body.coHosts) updates.co_hosts = body.coHosts;
     if (body.startsAt) updates.starts_at = new Date(body.startsAt).toISOString();
@@ -55,6 +56,12 @@ export async function PATCH(req, { params }) {
       supabase,
       params.id,
       `❌ **${data.title}** has been cancelled. Sorry for the short notice!`
+    );
+  } else if (action === "session_status_overridden" && body.status === "delayed" && before?.status_override !== "delayed") {
+    await enqueueForSessionSubscribers(
+      supabase,
+      params.id,
+      `⏳ **${data.title}** has been delayed. We'll update you once we have a new time.`
     );
   } else if (
     action === "session_edited" &&

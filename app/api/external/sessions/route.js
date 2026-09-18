@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { shapeSession } from "@/lib/sessions";
+import { resolveUsernames } from "@/lib/roblox";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
@@ -40,6 +41,17 @@ export async function GET(req) {
     (rsvps || []).forEach((r) => { counts[r.session_id] = (counts[r.session_id] || 0) + 1; });
   }
 
+  // Resolve every host + co-host username that appears across these
+  // sessions to a Roblox ID + avatar URL, once, so the Roblox board can show
+  // real headshots via Players:GetUserThumbnailAsync(robloxId, ...).
+  const allUsernames = (sessions || []).flatMap((s) => [s.host_username, ...(s.co_hosts || [])]);
+  const resolved = await resolveUsernames(allUsernames);
+
+  function toPerson(username) {
+    const r = resolved[username];
+    return { username, robloxId: r?.robloxId || null, avatarUrl: r?.avatarUrl || null };
+  }
+
   // Flat, simple shape on purpose - easy to read from BotGhost variables and
   // from Roblox Lua without any nested parsing gymnastics.
   const sessionsOut = (sessions || []).map((s) => {
@@ -48,8 +60,11 @@ export async function GET(req) {
       id: shaped.id,
       type: shaped.type,
       title: shaped.title,
+      description: shaped.description,
       host: shaped.hostUsername,
+      hostPerson: toPerson(shaped.hostUsername),
       coHosts: shaped.coHosts.join(", "),
+      coHostPeople: shaped.coHosts.map(toPerson),
       startsAt: shaped.startsAt,
       durationMinutes: shaped.durationMinutes,
       capacityText: shaped.capacity != null ? `${shaped.rsvpCount}/${shaped.capacity}` : `${shaped.rsvpCount}`,
@@ -64,7 +79,7 @@ export async function GET(req) {
   const flat = {};
   for (let i = 0; i < 5; i++) {
     flat[`session${i + 1}`] = sessionsOut[i] || {
-      title: "—", host: "—", coHosts: "", startsAt: "", durationMinutes: 0,
+      title: "—", description: "", host: "—", coHosts: "", startsAt: "", durationMinutes: 0,
       capacityText: "", status: "none", minutesUntilStart: 0,
     };
   }

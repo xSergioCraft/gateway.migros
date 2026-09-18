@@ -537,3 +537,55 @@ Both the public Schedule Board and the new staff board now show the host and
 each co-host as small colored chips with an initials avatar bubble (a
 different color per person, generated from their username) instead of a
 plain "Hosted by @x & @y" sentence.
+
+## 18. Session descriptions, Delayed status, and per-type colors
+
+### 18.1 Run the migration
+
+Supabase → SQL Editor → paste `schema_sessions_v3.sql` → Run.
+
+### 18.2 Descriptions
+
+Sessions now have an optional description. Set it when creating one (New
+session form), or edit it any time from the session's detail panel in the
+Sessions tab ("Save description"). It appears on the public Schedule board
+and on the in-game Roblox board.
+
+### 18.3 Delayed status
+
+"Delayed" was added alongside Scheduled / In Progress / Completed in the
+status dropdown. Marking a session delayed DMs everyone signed up
+("has been delayed, we'll update you once we have a new time"), the same way
+cancelling and rescheduling already did.
+
+### 18.4 Per-type colors, everywhere
+
+Each session type now has one color used consistently across the whole system:
+
+| Type | Color |
+|---|---|
+| Training | pink `#D9539B` |
+| Shift | red `#C4483C` |
+| Event | green `#2F8F6C` |
+| Promotional Shift | amber `#B9822A` |
+
+They're defined in two places that must be kept in sync by hand:
+`TYPE_COLOR` in `app/page.js` (web) and `TYPE_COLOR` in
+`roblox_schedule_board.lua` (in-game). If you change one, change the other.
+
+### 18.5 Roblox board rewrite
+
+`roblox_schedule_board.lua` was rebuilt:
+
+- **UICorner everywhere** — rounded cards, pill-shaped status badges, circular avatars.
+- **Real avatars** for the host and every co-host, fetched with
+  `Players:GetUserThumbnailAsync` and cached in-memory so refreshes don't refetch.
+  The website's `/api/external/sessions` endpoint now resolves each username to a
+  Roblox ID for this (one batched lookup per refresh, not one per person).
+  If a username can't be resolved, it falls back to a colored initial bubble
+  rather than breaking the card.
+- **Type-colored accent bar** on each card, plus the type name above the title.
+- **Descriptions** rendered under the title.
+- **Delayed** status supported with its own color.
+- The board only clears itself *after* a successful fetch now, so a brief
+  network failure leaves the last good board up instead of blanking it.
