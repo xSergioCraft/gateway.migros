@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { getStaffContext } from "@/lib/staffAuth";
-import { hasPermission } from "@/lib/permissions";
+import { hasPermission, canEditSession, canHostSessionType } from "@/lib/permissions";
 import { logAudit } from "@/lib/audit";
 import { enqueueForSessionSubscribers } from "@/lib/notify";
 
@@ -14,6 +14,14 @@ export async function PATCH(req, { params }) {
   }
 
   const { data: before } = await supabase.from("sessions").select("*").eq("id", params.id).maybeSingle();
+  if (!before) return NextResponse.json({ error: "Session not found." }, { status: 404 });
+
+  if (!canEditSession(ctx.permissions, ctx.username, before)) {
+    return NextResponse.json(
+      { error: "Only the host, a co-host, or someone with the \"Edit all sessions\" permission can edit this session." },
+      { status: 403 }
+    );
+  }
 
   const body = await req.json();
   const updates = { updated_at: new Date().toISOString() };
@@ -32,14 +40,54 @@ export async function PATCH(req, { params }) {
     updates.status_override = body.status || null;
     action = "session_status_overridden";
   } else {
-    // regular field edit
-    if (body.title) updates.title = body.title;
-    if (body.description !== undefined) updates.description = body.description || null;
-    if (body.hostUsername) updates.host_username = body.hostUsername;
-    if (body.coHosts) updates.co_hosts = body.coHosts;
-    if (body.startsAt) updates.starts_at = new Date(body.startsAt).toISOString();
-    if (body.durationMinutes) updates.duration_minutes = body.durationMinutes;
-    if (body.capacity !== undefined) updates.capacity = body.capacity || null;
+    // Full field edit: every field of the session can be changed.
+    if (body.type !== undefined && body.type !== before.type) {
+      if (!["training", "shift", "event", "promotional_shift"].includes(body.type)) {
+        return NextResponse.json({ error: "Invalid session type." }, { status: 400 });
+      }
+      if (!hasPermission(ctx.permissions, "sessions.edit_all") && !canHostSessionType(ctx.permissions, body.type)) {
+        return NextResponse.json(
+          { error: `You don't have permission to host a "${body.type}" session.` },
+          { status: 403 }
+        );
+      }
+      updates.type = body.type;
+    }
+    if (body.title !== undefined) {
+      const title = String(body.title).trim();
+      if (!title) return NextResponse.json({ error: "Title can't be empty." }, { status: 400 });
+      updates.title = title;
+    }
+    if (body.description !== undefined) updates.description = String(body.description || "").trim() || null;
+    if (body.hostUsername !== undefined) {
+      const host = String(body.hostUsername).trim().replace(/^@/, "");
+      if (!host) return NextResponse.json({ error: "Host can't be empty." }, { status: 400 });
+      updates.host_username = host;
+    }
+    if (body.coHosts !== undefined) {
+      updates.co_hosts = (Array.isArray(body.coHosts) ? body.coHosts : [])
+        .map((c) => String(c).trim().replace(/^@/, ""))
+        .filter(Boolean);
+    }
+    if (body.startsAt !== undefined) {
+      const d = new Date(body.startsAt);
+      if (isNaN(d.getTime())) return NextResponse.json({ error: "Invalid date/time." }, { status: 400 });
+      updates.starts_at = d.toISOString();
+    }
+    if (body.durationMinutes !== undefined) {
+      const mins = Number(body.durationMinutes);
+      if (!Number.isFinite(mins) || mins < 1) {
+        return NextResponse.json({ error: "Duration must be at least 1 minute." }, { status: 400 });
+      }
+      updates.duration_minutes = Math.round(mins);
+    }
+    if (body.capacity !== undefined) {
+      const cap = body.capacity === null || body.capacity === "" ? null : Number(body.capacity);
+      if (cap !== null && (!Number.isFinite(cap) || cap < 1)) {
+        return NextResponse.json({ error: "Capacity must be a positive number, or empty for unlimited." }, { status: 400 });
+      }
+      updates.capacity = cap === null ? null : Math.round(cap);
+    }
   }
 
   const { data, error } = await supabase
@@ -66,8 +114,8 @@ export async function PATCH(req, { params }) {
   } else if (
     action === "session_edited" &&
     before &&
-    body.startsAt &&
-    new Date(body.startsAt).getTime() > new Date(before.starts_at).getTime()
+    updates.starts_at &&
+    new Date(updates.starts_at).getTime() !== new Date(before.starts_at).getTime()
   ) {
     const when = new Date(data.starts_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
     await enqueueForSessionSubscribers(
@@ -92,6 +140,15 @@ export async function DELETE(req, { params }) {
   const ctx = await getStaffContext(req);
   if (!ctx || !hasPermission(ctx.permissions, "sessions.manage")) {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
+  }
+
+  const { data: existing } = await supabase.from("sessions").select("*").eq("id", params.id).maybeSingle();
+  if (!existing) return NextResponse.json({ error: "Session not found." }, { status: 404 });
+  if (!canEditSession(ctx.permissions, ctx.username, existing)) {
+    return NextResponse.json(
+      { error: "Only the host, a co-host, or someone with the \"Edit all sessions\" permission can delete this session." },
+      { status: 403 }
+    );
   }
 
   const { error } = await supabase.from("sessions").delete().eq("id", params.id);

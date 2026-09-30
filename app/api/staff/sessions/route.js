@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { getStaffContext } from "@/lib/staffAuth";
-import { hasPermission, canHostSessionType } from "@/lib/permissions";
+import { hasPermission, canHostSessionType, canEditSession } from "@/lib/permissions";
 import { logAudit } from "@/lib/audit";
 import { shapeSession } from "@/lib/sessions";
 import { ensureRecurringSessionsGenerated } from "@/lib/recurrence";
@@ -34,7 +34,7 @@ export async function GET(req) {
     (rsvps || []).forEach((r) => { counts[r.session_id] = (counts[r.session_id] || 0) + 1; });
   }
 
-  return NextResponse.json({ sessions: (sessions || []).map((s) => shapeSession(s, counts[s.id])) });
+  return NextResponse.json({ sessions: (sessions || []).map((s) => shapeSession(s, counts[s.id], canEditSession(ctx.permissions, ctx.username, s))) });
 }
 
 export async function POST(req) {

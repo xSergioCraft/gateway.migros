@@ -2344,7 +2344,7 @@ function SessionsTab({ permissions, myUsername }) {
   const [showMineOnly, setShowMineOnly] = useState(false);
   const [selectedId, setSelectedId] = useState(null);
   const [attendees, setAttendees] = useState(null);
-  const [descDraft, setDescDraft] = useState("");
+  const [editing, setEditing] = useState(false);
 
   useEffect(() => { load(); }, []);
 
@@ -2419,23 +2419,23 @@ function SessionsTab({ permissions, myUsername }) {
   }
 
   async function selectSession(id) {
-    if (selectedId === id) { setSelectedId(null); return; }
+    if (selectedId === id) { setSelectedId(null); setEditing(false); return; }
     setSelectedId(id);
+    setEditing(false);
     setAttendees(null);
-    const found = sessions.find((s) => s.id === id);
-    setDescDraft(found?.description || "");
     const res = await fetch(`/api/staff/sessions/${id}`);
     const data = await res.json();
     setAttendees(data.attendees || []);
   }
 
-  async function saveDescription(id) {
+  async function saveEdit(id, payload) {
     const res = await fetch(`/api/staff/sessions/${id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ description: descDraft }),
+      body: JSON.stringify(payload),
     });
-    if (!res.ok) { const d = await res.json(); alert("Couldn't save description: " + (d.error || "unknown error")); return; }
+    if (!res.ok) { const d = await res.json(); alert("Couldn't save changes: " + (d.error || "unknown error")); return; }
+    setEditing(false);
     await load();
   }
 
@@ -2558,42 +2558,60 @@ function SessionsTab({ permissions, myUsername }) {
             <div className="session-detail">
               <div className="card-head">
                 <h3 style={{ margin: 0, fontSize: 15 }}>{selected.title}</h3>
-                <button className="btn btn-ghost btn-sm" onClick={() => setSelectedId(null)}>Close</button>
-              </div>
-              <HostRow hostUsername={selected.hostUsername} coHosts={selected.coHosts} />
-              <p style={{ fontSize: 13, color: "var(--muted)", margin: "6px 0 14px" }}>
-                {new Date(selected.startsAt).toLocaleString()} · {selected.durationMinutes}m
-                {selected.capacity != null && ` · capacity ${selected.capacity}`}
-              </p>
-
-              <div className="field-sm" style={{ maxWidth: 280 }}>
-                <label>Status</label>
-                <select
-                  value={selected.statusOverride || "auto"}
-                  onChange={(e) => act(selected.id, "set_status", { status: e.target.value === "auto" ? null : e.target.value })}
-                >
-                  <option value="auto">Automatic (based on time)</option>
-                  <option value="scheduled">Force: Scheduled</option>
-                  <option value="in_progress">Force: In Progress</option>
-                  <option value="delayed">Force: Delayed</option>
-                  <option value="completed">Force: Completed</option>
-                </select>
+                <button className="btn btn-ghost btn-sm" onClick={() => { setSelectedId(null); setEditing(false); }}>Close</button>
               </div>
 
-              <div className="field-sm">
-                <label>Description (shown on the public board and in-game)</label>
-                <textarea rows={3} value={descDraft} onChange={(e) => setDescDraft(e.target.value)} />
-                <button className="btn btn-ghost btn-sm" style={{ marginTop: 6 }} onClick={() => saveDescription(selected.id)}>Save description</button>
-              </div>
+              {editing && selected.canEdit ? (
+                <EditSessionForm
+                  session={selected}
+                  permissions={permissions}
+                  onSave={(payload) => saveEdit(selected.id, payload)}
+                  onCancel={() => setEditing(false)}
+                />
+              ) : (
+                <>
+                  <HostRow hostUsername={selected.hostUsername} coHosts={selected.coHosts} />
+                  <p style={{ fontSize: 13, color: "var(--muted)", margin: "6px 0 10px" }}>
+                    {TYPE_LABEL[selected.type]} · {new Date(selected.startsAt).toLocaleString()} · {selected.durationMinutes}m
+                    {selected.capacity != null && ` · capacity ${selected.capacity}`}
+                  </p>
+                  {selected.description && (
+                    <p className="session-description" style={{ marginBottom: 14 }}>{selected.description}</p>
+                  )}
 
-              <div className="staff-actions" style={{ marginTop: 12 }}>
-                {selected.status !== "cancelled" ? (
-                  <button className="btn btn-ghost btn-sm" onClick={() => act(selected.id, "cancel")}>Cancel session</button>
-                ) : (
-                  <button className="btn btn-ghost btn-sm" onClick={() => act(selected.id, "reinstate")}>Reinstate</button>
-                )}
-                <button className="btn btn-danger btn-sm" onClick={() => remove(selected.id)}>Delete</button>
-              </div>
+                  {selected.canEdit ? (
+                    <>
+                      <div className="field-sm" style={{ maxWidth: 280 }}>
+                        <label>Status</label>
+                        <select
+                          value={selected.statusOverride || "auto"}
+                          onChange={(e) => act(selected.id, "set_status", { status: e.target.value === "auto" ? null : e.target.value })}
+                        >
+                          <option value="auto">Automatic (based on time)</option>
+                          <option value="scheduled">Force: Scheduled</option>
+                          <option value="in_progress">Force: In Progress</option>
+                          <option value="delayed">Force: Delayed</option>
+                          <option value="completed">Force: Completed</option>
+                        </select>
+                      </div>
+
+                      <div className="staff-actions" style={{ marginTop: 12 }}>
+                        <button className="btn btn-primary btn-sm" onClick={() => setEditing(true)}>Edit session</button>
+                        {selected.status !== "cancelled" ? (
+                          <button className="btn btn-ghost btn-sm" onClick={() => act(selected.id, "cancel")}>Cancel session</button>
+                        ) : (
+                          <button className="btn btn-ghost btn-sm" onClick={() => act(selected.id, "reinstate")}>Reinstate</button>
+                        )}
+                        <button className="btn btn-danger btn-sm" onClick={() => remove(selected.id)}>Delete</button>
+                      </div>
+                    </>
+                  ) : (
+                    <p className="auth-hint" style={{ margin: "8px 0 0" }}>
+                      View only. Only the host, a co-host, or someone with the "Edit all sessions" permission can edit this session.
+                    </p>
+                  )}
+                </>
+              )}
 
               <div className="answers-box" style={{ marginTop: 14 }}>
                 <div className="answer-q">SIGNED UP ({attendees?.length ?? "..."})</div>
@@ -2610,6 +2628,78 @@ function SessionsTab({ permissions, myUsername }) {
         </>
       )}
     </div>
+  );
+}
+
+function toLocalInput(iso) {
+  const d = new Date(iso);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function EditSessionForm({ session, permissions, onSave, onCancel }) {
+  const canEditAll = permissions?.has("sessions.edit_all");
+  const allowedTypes = SESSION_TYPES.filter(
+    (t) => canEditAll || t.value === session.type || permissions?.has(t.permKey) || permissions?.has("sessions.host.all")
+  );
+
+  const [form, setForm] = useState({
+    type: session.type,
+    title: session.title,
+    description: session.description || "",
+    hostUsername: session.hostUsername,
+    coHostsText: (session.coHosts || []).join(", "),
+    startsAt: toLocalInput(session.startsAt),
+    durationMinutes: session.durationMinutes,
+    capacity: session.capacity ?? "",
+  });
+  const [saving, setSaving] = useState(false);
+
+  async function submit(e) {
+    e.preventDefault();
+    setSaving(true);
+    await onSave({
+      type: form.type,
+      title: form.title,
+      description: form.description,
+      hostUsername: form.hostUsername,
+      coHosts: form.coHostsText.split(",").map((c) => c.trim()).filter(Boolean),
+      startsAt: new Date(form.startsAt).toISOString(),
+      durationMinutes: Number(form.durationMinutes) || 60,
+      capacity: form.capacity === "" ? null : Number(form.capacity),
+    });
+    setSaving(false);
+  }
+
+  return (
+    <form className="posting-form" onSubmit={submit} style={{ marginTop: 6 }}>
+      <div className="posting-grid">
+        <div className="field-sm">
+          <label>Type</label>
+          <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
+            {allowedTypes.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+          </select>
+        </div>
+        <div className="field-sm"><label>Title</label><input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required /></div>
+        <div className="field-sm" style={{ gridColumn: "1 / -1" }}>
+          <label>Description (shown on the public board and in-game)</label>
+          <textarea rows={3} value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+        </div>
+        <div className="field-sm"><label>Host (username)</label><input value={form.hostUsername} onChange={(e) => setForm({ ...form, hostUsername: e.target.value })} required /></div>
+        <div className="field-sm"><label>Co-hosts (comma-separated)</label><input value={form.coHostsText} onChange={(e) => setForm({ ...form, coHostsText: e.target.value })} /></div>
+        <div className="field-sm"><label>Date & time</label><input type="datetime-local" value={form.startsAt} onChange={(e) => setForm({ ...form, startsAt: e.target.value })} required /></div>
+        <div className="field-sm"><label>Duration (minutes)</label><input type="number" min="1" value={form.durationMinutes} onChange={(e) => setForm({ ...form, durationMinutes: e.target.value })} required /></div>
+        <div className="field-sm"><label>Capacity (empty = unlimited)</label><input type="number" min="1" value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} /></div>
+      </div>
+      <p className="auth-hint" style={{ marginTop: 0 }}>
+        If you change the date/time, everyone who signed up will be notified that the session was rescheduled.
+        If you remove yourself as host/co-host you will no longer be able to edit this session.
+      </p>
+      <div className="staff-actions">
+        <button className="btn btn-primary btn-sm" disabled={saving}>{saving ? "Saving..." : "Save changes"}</button>
+        <button type="button" className="btn btn-ghost btn-sm" onClick={onCancel}>Cancel</button>
+      </div>
+    </form>
   );
 }
 
