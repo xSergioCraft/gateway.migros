@@ -1,0 +1,431 @@
+"use client";
+
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useCountdown } from "./shared";
+
+// Paths that require staff permissions. If the user logs out while on one of
+// them we send them home instead of leaving them on an "access denied" page.
+const PROTECTED_PREFIXES = ["/staff", "/loa"];
+
+const SiteContext = createContext(null);
+
+// Shared session state (who's logged in, staff permissions, maintenance flag,
+// the sign-in panel). Every page reads it with useSite() instead of keeping
+// its own copy, so logging in once updates the whole site.
+export function useSite() {
+  const ctx = useContext(SiteContext);
+  if (!ctx) throw new Error("useSite must be used inside <SiteProvider>");
+  return ctx;
+}
+
+export function SiteProvider({ children }) {
+  const router = useRouter();
+  const pathname = usePathname();
+
+  const [authUser, setAuthUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [staff, setStaff] = useState(null);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [authTab, setAuthTab] = useState("login");
+  const [authBusy, setAuthBusy] = useState(false);
+  const [authError, setAuthError] = useState("");
+
+  const [loginForm, setLoginForm] = useState({ username: "", password: "" });
+  const [registerUsername, setRegisterUsername] = useState("");
+  const [registerStep, setRegisterStep] = useState(1);
+  const [registerData, setRegisterData] = useState(null);
+  const [registerPassword, setRegisterPassword] = useState("");
+
+  const [maintenance, setMaintenance] = useState(null);
+
+  const fetchMe = useCallback(async () => {
+    setAuthLoading(true);
+    try {
+      const res = await fetch("/api/auth/me");
+      const data = await res.json();
+      setAuthUser(data.user);
+      if (data.user) {
+        const sRes = await fetch("/api/staff/me");
+        const sData = await sRes.json();
+        setStaff(sData.staff);
+      } else {
+        setStaff(null);
+      }
+    } finally {
+      setAuthLoading(false);
+    }
+  }, []);
+
+  const fetchMaintenance = useCallback(async () => {
+    const res = await fetch("/api/maintenance");
+    const data = await res.json();
+    setMaintenance(data);
+  }, []);
+
+  useEffect(() => {
+    fetchMe();
+    fetchMaintenance();
+    const id = setInterval(fetchMaintenance, 30000); // re-check periodically in case staff flips it while someone's browsing
+    return () => clearInterval(id);
+  }, [fetchMe, fetchMaintenance]);
+
+  function openProfile() {
+    setProfileOpen(true);
+    setAuthTab("login");
+  }
+
+  function resetAuthFlow() {
+    setAuthError("");
+    setRegisterStep(1);
+    setRegisterData(null);
+    setRegisterPassword("");
+    setRegisterUsername("");
+    setLoginForm({ username: "", password: "" });
+  }
+
+  // After signing in, re-run the server-side permission check of the page the
+  // user is on (e.g. /staff was showing "sign in required").
+  async function afterAuthChange() {
+    await fetchMe();
+    setProfileOpen(false);
+    resetAuthFlow();
+    router.refresh();
+  }
+
+  async function handleLogin(e) {
+    e.preventDefault();
+    setAuthBusy(true);
+    setAuthError("");
+    try {
+      const res = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(loginForm),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAuthError(data.error || "Something went wrong.");
+        return;
+      }
+      await afterAuthChange();
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function handleRegisterStart(e) {
+    e.preventDefault();
+    await requestCode("classic");
+  }
+
+  async function requestCode(style) {
+    setAuthBusy(true);
+    setAuthError("");
+    try {
+      const res = await fetch("/api/auth/register/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: registerUsername, style }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAuthError(data.error || "Something went wrong.");
+        return;
+      }
+      setRegisterData(data);
+      setRegisterStep(2);
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function handleRegisterComplete(e) {
+    e.preventDefault();
+    setAuthBusy(true);
+    setAuthError("");
+    try {
+      const res = await fetch("/api/auth/register/complete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ robloxId: registerData.robloxId, password: registerPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAuthError(data.error || "Something went wrong.");
+        return;
+      }
+      await afterAuthChange();
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function handleLogout() {
+    await fetch("/api/auth/logout", { method: "POST" });
+    setAuthUser(null);
+    setStaff(null);
+    setProfileOpen(false);
+    if (PROTECTED_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + "/"))) {
+      router.replace("/");
+    } else {
+      router.refresh();
+    }
+  }
+
+  const hasAnyLoaPermission = (staff?.permissions || []).some((p) => p.startsWith("loa."));
+  const navClass = (href) => "btn btn-ghost btn-sm" + (pathname === href ? " nav-active" : "");
+
+  const value = { authUser, authLoading, staff, maintenance, fetchMe, openProfile };
+
+  return (
+    <SiteContext.Provider value={value}>
+      <div className="topbar">
+        <Link href="/" className="brand" style={{ textDecoration: "none", color: "inherit" }}>
+          <div className="brand-mark">M</div>
+          <div>
+            <div className="brand-name">Migros Corporation</div>
+            <div className="brand-sub">Gateway</div>
+          </div>
+        </Link>
+        <div className="topbar-right">
+          <Link href="/schedule" className={navClass("/schedule")}>Schedule</Link>
+          {hasAnyLoaPermission && <Link href="/loa" className={navClass("/loa")}>LOA</Link>}
+          {staff && <Link href="/staff" className={navClass("/staff")}>Staff panel</Link>}
+          <span>{authLoading ? "..." : authUser ? "@" + authUser.username : "Not signed in"}</span>
+          <button className="profile-btn" onClick={() => setProfileOpen((v) => !v)}>
+            {authUser?.avatarUrl ? <img src={authUser.avatarUrl} alt="" /> : <span>👤</span>}
+          </button>
+          {profileOpen && (
+            <ProfilePanel
+              authUser={authUser}
+              authTab={authTab}
+              setAuthTab={setAuthTab}
+              authBusy={authBusy}
+              authError={authError}
+              loginForm={loginForm}
+              setLoginForm={setLoginForm}
+              handleLogin={handleLogin}
+              registerUsername={registerUsername}
+              setRegisterUsername={setRegisterUsername}
+              registerStep={registerStep}
+              registerData={registerData}
+              registerPassword={registerPassword}
+              setRegisterPassword={setRegisterPassword}
+              handleRegisterStart={handleRegisterStart}
+              handleRegisterComplete={handleRegisterComplete}
+              requestCode={requestCode}
+              handleLogout={handleLogout}
+              resetAuthFlow={resetAuthFlow}
+            />
+          )}
+        </div>
+      </div>
+
+      {maintenance?.active && !staff ? (
+        <MaintenanceOverlay message={maintenance.message} countdownTo={maintenance.countdownTo} />
+      ) : (
+        children
+      )}
+
+      <footer>
+        Migros Corporation is a Roblox Shopping Community and is not affiliated with, endorsed by, or connected to Migros Corporation SA or any real retail company.
+      </footer>
+    </SiteContext.Provider>
+  );
+}
+
+
+function MaintenanceOverlay({ message, countdownTo }) {
+  const countdown = useCountdown(countdownTo);
+  return (
+    <div className="maintenance-overlay">
+      <div className="maintenance-glow maintenance-glow-1"></div>
+      <div className="maintenance-glow maintenance-glow-2"></div>
+      <div className="maintenance-content">
+        <div className="maintenance-mark">M</div>
+        <div className="maintenance-brand">MIGROS CORPORATION</div>
+        <h1 className="maintenance-title">Under maintenance</h1>
+        <p className="maintenance-message">{message}</p>
+        {countdown && (
+          <>
+            <div className="maintenance-countdown-label">BACK ONLINE IN</div>
+            <div className="maintenance-countdown">{countdown}</div>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function ProfilePanel({
+  authUser, authTab, setAuthTab, authBusy, authError,
+  loginForm, setLoginForm, handleLogin,
+  registerUsername, setRegisterUsername, registerStep, registerData,
+  registerPassword, setRegisterPassword, handleRegisterStart, handleRegisterComplete,
+  requestCode, handleLogout, resetAuthFlow,
+}) {
+  if (authUser) {
+    return (
+      <div className="profile-panel">
+        <div className="panel-head"><h3>Your account</h3></div>
+        <div className="panel-body">
+          <div className="identity-card">
+            {authUser.avatarUrl && <img className="identity-avatar" src={authUser.avatarUrl} alt="" />}
+            <div>
+              <div className="identity-name">@{authUser.username}</div>
+              <div className="identity-meta">Roblox ID: {authUser.robloxId}</div>
+              <span className="identity-role">{authUser.role}</span>
+            </div>
+          </div>
+
+          <div className="app-list">
+            <h4>Application status</h4>
+            {authUser.applications?.length ? (
+              authUser.applications.map((a) => (
+                <div className="app-row" key={a.job_slug}>
+                  <span>{a.job_slug}</span>
+                  <span className={"status-chip " + a.status}>{a.status}</span>
+                </div>
+              ))
+            ) : (
+              <div className="app-row"><span style={{ color: "var(--muted)" }}>No applications yet</span></div>
+            )}
+          </div>
+
+          <div className="app-list">
+            <h4>LOA status</h4>
+            {authUser.loaRequests?.length ? (
+              authUser.loaRequests.map((l) => (
+                <div className="app-row" key={l.id}>
+                  <span>{l.start_date} → {l.end_date}</span>
+                  <span className={"status-chip " + l.status}>{l.status}</span>
+                </div>
+              ))
+            ) : (
+              <div className="app-row"><span style={{ color: "var(--muted)" }}>No LOA requests yet</span></div>
+            )}
+          </div>
+
+          <DiscordLinkField initial={authUser.discordUserId} />
+
+          <button className="btn btn-ghost btn-block btn-sm" style={{ marginTop: 16 }} onClick={handleLogout}>
+            Log out
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="profile-panel">
+      <div className="panel-head"><h3>Sign in to Migros Corporation</h3></div>
+      <div className="panel-body">
+        <div className="tabs">
+          <button className={"tab-btn" + (authTab === "login" ? " active" : "")} onClick={() => { setAuthTab("login"); resetAuthFlow(); }}>Log in</button>
+          <button className={"tab-btn" + (authTab === "register" ? " active" : "")} onClick={() => { setAuthTab("register"); resetAuthFlow(); }}>Create account</button>
+        </div>
+
+        {authError && <div className="auth-error">{authError}</div>}
+
+        {authTab === "login" ? (
+          <form onSubmit={handleLogin}>
+            <div className="field-sm">
+              <label>Roblox username</label>
+              <input type="text" required value={loginForm.username} onChange={(e) => setLoginForm({ ...loginForm, username: e.target.value })} />
+            </div>
+            <div className="field-sm">
+              <label>Password</label>
+              <input type="password" required value={loginForm.password} onChange={(e) => setLoginForm({ ...loginForm, password: e.target.value })} />
+            </div>
+            <button className="btn btn-primary btn-block" disabled={authBusy}>{authBusy ? "Signing in..." : "Log in"}</button>
+          </form>
+        ) : registerStep === 1 ? (
+          <form onSubmit={handleRegisterStart}>
+            <p className="auth-hint">We'll look up this Roblox account and ask you to confirm ownership before you set a password.</p>
+            <div className="field-sm">
+              <label>Roblox username</label>
+              <input type="text" required value={registerUsername} onChange={(e) => setRegisterUsername(e.target.value)} />
+            </div>
+            <button className="btn btn-primary btn-block" disabled={authBusy}>{authBusy ? "Looking up..." : "Continue"}</button>
+          </form>
+        ) : (
+          <form onSubmit={handleRegisterComplete}>
+            <p className="auth-hint">
+              Paste this code anywhere in your Roblox profile "About" / bio, save it on Roblox, then set your password below and submit.
+            </p>
+            <div className="code-box">{registerData?.code}</div>
+            <p className="auth-hint" style={{ marginTop: -4 }}>
+              If Roblox flags or strips this when you save your bio, try a different style below — no need to
+              start over.
+            </p>
+            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
+              <button type="button" className="btn btn-ghost btn-sm" disabled={authBusy} onClick={() => requestCode("classic")}>Classic</button>
+              <button type="button" className="btn btn-ghost btn-sm" disabled={authBusy} onClick={() => requestCode("words")}>Word-style</button>
+              <button type="button" className="btn btn-ghost btn-sm" disabled={authBusy} onClick={() => requestCode("sentence")}>Sentence-style</button>
+              <button type="button" className="btn btn-ghost btn-sm" disabled={authBusy} onClick={() => requestCode("emoji")}>With emoji</button>
+            </div>
+            <div className="field-sm">
+              <label>Choose a password (min. 8 characters)</label>
+              <input type="password" required minLength={8} value={registerPassword} onChange={(e) => setRegisterPassword(e.target.value)} />
+            </div>
+            <button className="btn btn-primary btn-block" disabled={authBusy}>{authBusy ? "Verifying..." : "Verify bio & create account"}</button>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function DiscordLinkField({ initial }) {
+  const [value, setValue] = useState(initial || "");
+  const [status, setStatus] = useState(""); // "", "saving", "saved", "error"
+  const [error, setError] = useState("");
+
+  async function save() {
+    setStatus("saving");
+    setError("");
+    try {
+      const res = await fetch("/api/account/discord-id", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ discordUserId: value.trim() }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setError(data.error || "Couldn't save.");
+        setStatus("error");
+        return;
+      }
+      setStatus("saved");
+    } catch {
+      setStatus("error");
+      setError("Network error.");
+    }
+  }
+
+  return (
+    <div className="app-list">
+      <h4>Discord notifications</h4>
+      <p className="auth-hint" style={{ marginTop: -2 }}>
+        Add your Discord User ID to get DM'd when a session you signed up for starts, ends, gets cancelled, or
+        rescheduled. In Discord: Settings → Advanced → enable Developer Mode, then right-click your own profile →
+        Copy User ID.
+      </p>
+      <div style={{ display: "flex", gap: 8 }}>
+        <input
+          style={{ flex: 1 }}
+          placeholder="e.g. 123456789012345678"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+        />
+        <button className="btn btn-ghost btn-sm" onClick={save} disabled={status === "saving"}>
+          {status === "saving" ? "Saving..." : "Save"}
+        </button>
+      </div>
+      {status === "saved" && <p className="auth-hint" style={{ color: "var(--teal)" }}>Saved.</p>}
+      {status === "error" && <div className="auth-error">{error}</div>}
+    </div>
+  );
+}
