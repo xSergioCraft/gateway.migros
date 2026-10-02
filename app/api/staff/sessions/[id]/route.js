@@ -103,13 +103,15 @@ export async function PATCH(req, { params }) {
     await enqueueForSessionSubscribers(
       supabase,
       params.id,
-      `❌ **${data.title}** has been cancelled. Sorry for the short notice!`
+      `❌ **${data.title}** has been cancelled. Sorry for the short notice!`,
+      "sessionChanges"
     );
   } else if (action === "session_status_overridden" && body.status === "delayed" && before?.status_override !== "delayed") {
     await enqueueForSessionSubscribers(
       supabase,
       params.id,
-      `⏳ **${data.title}** has been delayed. We'll update you once we have a new time.`
+      `⏳ **${data.title}** has been delayed. We'll update you once we have a new time.`,
+      "sessionChanges"
     );
   } else if (
     action === "session_edited" &&
@@ -121,7 +123,8 @@ export async function PATCH(req, { params }) {
     await enqueueForSessionSubscribers(
       supabase,
       params.id,
-      `⏰ **${data.title}** has been rescheduled. New time: ${when}.`
+      `⏰ **${data.title}** has been rescheduled. New time: ${when}.`,
+      "sessionChanges"
     );
   }
 

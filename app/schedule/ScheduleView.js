@@ -6,8 +6,9 @@ import { useSite } from "@/components/SiteShell";
 import { HostRow, SESSION_STATUS_LABEL, TYPE_COLOR, TYPE_LABEL, formatWhen } from "@/components/shared";
 
 export function SessionsBoard({ sessions, authUser, onToggleRsvp, openProfile }) {
+  const { settings } = useSite();
   const active = sessions.filter((s) => s.status !== "completed");
-  const past = sessions.filter((s) => s.status === "completed");
+  const past = settings.hidePastSessions ? [] : sessions.filter((s) => s.status === "completed");
 
   return (
     <div className="staff-wrap">
@@ -44,6 +45,7 @@ export function SessionsBoard({ sessions, authUser, onToggleRsvp, openProfile })
 }
 
 function SessionCard({ s, authUser, onToggleRsvp, openProfile, readOnly }) {
+  const { settings } = useSite();
   const full = s.capacity != null && s.rsvpCount >= s.capacity && !s.iAmGoing;
   return (
     <div className="job-card session-card">
@@ -60,7 +62,7 @@ function SessionCard({ s, authUser, onToggleRsvp, openProfile, readOnly }) {
         <HostRow hostUsername={s.hostUsername} coHosts={s.coHosts} />
         <div className="job-foot">
           <span className="job-req">
-            {formatWhen(s)} · {s.durationMinutes}m {s.capacity != null && `· ${s.rsvpCount}/${s.capacity} spots`}
+            {formatWhen(s, settings)} · {s.durationMinutes}m {s.capacity != null && `· ${s.rsvpCount}/${s.capacity} spots`}
           </span>
           {!readOnly && s.status !== "completed" && (
             authUser ? (

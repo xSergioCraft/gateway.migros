@@ -63,7 +63,8 @@ export async function POST(req, { params }) {
     await enqueueNotification(
       supabase,
       user.discord_user_id,
-      `✅ You're signed up for **${session.title}** (${when}). We'll DM you when it starts, ends, gets cancelled, or gets rescheduled.`
+      `✅ You're signed up for **${session.title}** (${when}). We'll DM you when it starts, ends, gets cancelled, or gets rescheduled.`,
+      "rsvpConfirmation"
     );
   }
 

@@ -4,10 +4,14 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCountdown } from "./shared";
+import SettingsModal from "./SettingsModal";
+import { DEFAULT_SETTINGS, normalizeSettings } from "@/lib/userSettings";
 
 // Paths that require staff permissions. If the user logs out while on one of
 // them we send them home instead of leaving them on an "access denied" page.
 const PROTECTED_PREFIXES = ["/staff", "/loa"];
+
+const PREFS_KEY = "migros_prefs"; // local cache so the theme applies before /api/auth/me answers
 
 const SiteContext = createContext(null);
 
@@ -40,12 +44,17 @@ export function SiteProvider({ children }) {
 
   const [maintenance, setMaintenance] = useState(null);
 
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [saveState, setSaveState] = useState(""); // "", "saving", "saved", "error"
+
   const fetchMe = useCallback(async () => {
     setAuthLoading(true);
     try {
       const res = await fetch("/api/auth/me");
       const data = await res.json();
       setAuthUser(data.user);
+      if (data.user) setSettings(normalizeSettings(data.user.settings));
       if (data.user) {
         const sRes = await fetch("/api/staff/me");
         const sData = await sRes.json();
@@ -53,6 +62,7 @@ export function SiteProvider({ children }) {
       } else {
         setStaff(null);
       }
+      return data.user;
     } finally {
       setAuthLoading(false);
     }
@@ -71,6 +81,47 @@ export function SiteProvider({ children }) {
     return () => clearInterval(id);
   }, [fetchMe, fetchMaintenance]);
 
+  // Apply theme / density / motion to <html> and cache them for the next page load.
+  useEffect(() => {
+    const el = document.documentElement;
+    el.dataset.theme = settings.theme;
+    el.dataset.density = settings.density;
+    el.dataset.motion = settings.reduceMotion ? "reduced" : "full";
+    try {
+      localStorage.setItem(
+        PREFS_KEY,
+        JSON.stringify({ theme: settings.theme, density: settings.density, reduceMotion: settings.reduceMotion })
+      );
+    } catch {}
+  }, [settings.theme, settings.density, settings.reduceMotion]);
+
+  // Optimistic update: the UI changes immediately, then the change is saved to the account.
+  async function updateSettings(patch) {
+    const previous = settings;
+    setSettings((s) => normalizeSettings({ ...patch, notify: { ...s.notify, ...(patch.notify || {}) } }, s));
+    setSaveState("saving");
+    try {
+      const res = await fetch("/api/account/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      });
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      setSettings(data.settings);
+      setSaveState("saved");
+    } catch {
+      setSettings(previous);
+      setSaveState("error");
+    }
+  }
+
+  function openSettings() {
+    setProfileOpen(false);
+    setSaveState("");
+    setSettingsOpen(true);
+  }
+
   function openProfile() {
     setProfileOpen(true);
     setAuthTab("login");
@@ -88,9 +139,14 @@ export function SiteProvider({ children }) {
   // After signing in, re-run the server-side permission check of the page the
   // user is on (e.g. /staff was showing "sign in required").
   async function afterAuthChange() {
-    await fetchMe();
+    const user = await fetchMe();
     setProfileOpen(false);
     resetAuthFlow();
+    const start = user?.settings?.startPage;
+    if (start && start !== "/" && pathname === "/") {
+      router.push(start);
+      return;
+    }
     router.refresh();
   }
 
@@ -167,6 +223,8 @@ export function SiteProvider({ children }) {
     setAuthUser(null);
     setStaff(null);
     setProfileOpen(false);
+    setSettingsOpen(false);
+    setSettings(DEFAULT_SETTINGS);
     if (PROTECTED_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + "/"))) {
       router.replace("/");
     } else {
@@ -177,7 +235,7 @@ export function SiteProvider({ children }) {
   const hasAnyLoaPermission = (staff?.permissions || []).some((p) => p.startsWith("loa."));
   const navClass = (href) => "btn btn-ghost btn-sm" + (pathname === href ? " nav-active" : "");
 
-  const value = { authUser, authLoading, staff, maintenance, fetchMe, openProfile };
+  const value = { authUser, authLoading, staff, maintenance, fetchMe, openProfile, settings, updateSettings, openSettings };
 
   return (
     <SiteContext.Provider value={value}>
@@ -218,10 +276,21 @@ export function SiteProvider({ children }) {
               requestCode={requestCode}
               handleLogout={handleLogout}
               resetAuthFlow={resetAuthFlow}
+              openSettings={openSettings}
             />
           )}
         </div>
       </div>
+
+      {settingsOpen && authUser && (
+        <SettingsModal
+          settings={settings}
+          updateSettings={updateSettings}
+          saveState={saveState}
+          authUser={authUser}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
 
       {maintenance?.active && !staff ? (
         <MaintenanceOverlay message={maintenance.message} countdownTo={maintenance.countdownTo} />
@@ -264,7 +333,7 @@ function ProfilePanel({
   loginForm, setLoginForm, handleLogin,
   registerUsername, setRegisterUsername, registerStep, registerData,
   registerPassword, setRegisterPassword, handleRegisterStart, handleRegisterComplete,
-  requestCode, handleLogout, resetAuthFlow,
+  requestCode, handleLogout, resetAuthFlow, openSettings,
 }) {
   if (authUser) {
     return (
@@ -310,7 +379,10 @@ function ProfilePanel({
 
           <DiscordLinkField initial={authUser.discordUserId} />
 
-          <button className="btn btn-ghost btn-block btn-sm" style={{ marginTop: 16 }} onClick={handleLogout}>
+          <button className="btn btn-amber btn-block btn-sm" style={{ marginTop: 16 }} onClick={openSettings}>
+            ⚙ Settings
+          </button>
+          <button className="btn btn-ghost btn-block btn-sm" style={{ marginTop: 8 }} onClick={handleLogout}>
             Log out
           </button>
         </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { timeOptions } from "@/lib/userSettings";
 
 export function useCountdown(targetIso) {
   const [text, setText] = useState("");
@@ -53,10 +54,11 @@ export const TYPE_COLOR = {
   promotional_shift: "#B9822A",
 };
 
-export function formatWhen(s) {
+export function formatWhen(s, settings) {
   const d = new Date(s.startsAt);
-  const dateStr = d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
-  const timeStr = d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+  const tz = timeOptions(settings);
+  const dateStr = d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", ...(tz.timeZone && { timeZone: tz.timeZone }) });
+  const timeStr = d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit", ...tz });
   if (s.status === "scheduled") {
     if (s.minutesUntilStart < 60) return `${dateStr}, ${timeStr} · in ${Math.max(s.minutesUntilStart, 0)}m`;
     if (s.minutesUntilStart < 60 * 24) return `${dateStr}, ${timeStr} · in ${Math.round(s.minutesUntilStart / 60)}h`;

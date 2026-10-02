@@ -35,7 +35,7 @@ export async function PATCH(req, { params }) {
 
   if ((status === "accepted" || status === "rejected") && loa?.users?.discord_user_id) {
     const message = buildLoaDecisionMessage(status, { startDate: loa.start_date, endDate: loa.end_date, note });
-    await enqueueNotification(supabase, loa.users.discord_user_id, message);
+    await enqueueNotification(supabase, loa.users.discord_user_id, message, "loaUpdates");
   }
 
   await logAudit(supabase, {

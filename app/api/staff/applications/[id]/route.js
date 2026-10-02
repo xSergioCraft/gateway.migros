@@ -45,7 +45,7 @@ export async function PATCH(req, { params }) {
       .maybeSingle();
 
     const message = buildDecisionMessage(status, { title: posting?.title, note });
-    await enqueueNotification(supabase, application.users.discord_user_id, message);
+    await enqueueNotification(supabase, application.users.discord_user_id, message, "applicationUpdates");
   }
 
   await logAudit(supabase, {

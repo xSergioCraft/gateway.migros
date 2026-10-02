@@ -23,9 +23,9 @@ async function detectTransitions() {
     if (s.last_notified_status === status) continue; // already handled this transition
 
     if (status === "in_progress" && s.last_notified_status !== "in_progress") {
-      await enqueueForSessionSubscribers(supabase, s.id, `▶️ **${s.title}** is starting now!`);
+      await enqueueForSessionSubscribers(supabase, s.id, `▶️ **${s.title}** is starting now!`, "sessionStart");
     } else if (status === "completed" && s.last_notified_status === "in_progress") {
-      await enqueueForSessionSubscribers(supabase, s.id, `✅ **${s.title}** has ended. Thanks for joining!`);
+      await enqueueForSessionSubscribers(supabase, s.id, `✅ **${s.title}** has ended. Thanks for joining!`, "sessionEnd");
     }
 
     await supabase.from("sessions").update({ last_notified_status: status }).eq("id", s.id);

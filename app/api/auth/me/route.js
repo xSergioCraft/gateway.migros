@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { verifySession, SESSION_COOKIE } from "@/lib/jwt";
 import { getAvatarUrl, getGroupRole } from "@/lib/roblox";
+import { normalizeSettings } from "@/lib/userSettings";
 
 export async function GET(req) {
   const token = req.cookies.get(SESSION_COOKIE)?.value;
@@ -40,6 +41,7 @@ export async function GET(req) {
       applications: applications || [],
       loaRequests: loaRequests || [],
       discordUserId: user.discord_user_id || "",
+      settings: normalizeSettings(user.settings),
     },
   });
 }
