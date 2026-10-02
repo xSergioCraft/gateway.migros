@@ -2,8 +2,8 @@ import "./globals.css";
 import { SiteProvider } from "@/components/SiteShell";
 
 export const metadata = {
-  title: "Migros Corporation — Careers Gateway",
-  description: "Public Affairs applications for Migros Corporation",
+  title: "Migros Corporation — Gateway",
+  description: "Migros Corporation's — official website",
 };
 
 export default function RootLayout({ children }) {
