@@ -629,6 +629,22 @@ Per-user preferences live in `users.settings` (jsonb). Run `schema_user_settings
 - **Appearance**: Classic / White / Black theme, compact density, reduced motion
 - **Schedule**: 12h/24h, time zone, hide finished sessions
 - **Notifications**: per-type Discord DM toggles (session start/end/changes, sign-up confirmations, application and LOA decisions)
-- **Gateway**: start page after signing in, reset to defaults
+- **Gateway**: start page after signing in (Home, Careers or Schedule), reset to defaults
 
 Defaults, validation and the list of keys: `lib/userSettings.js`. API: `GET/PATCH /api/account/settings`.
+
+## Home page and routes
+
+| Route | What it is |
+|---|---|
+| `/` | Home page (orange look): hero, quick links, Migros Rush mini-game, departments |
+| `/careers` | Careers listing and the multi-section application form (this used to be `/`) |
+| `/schedule` | Schedule board |
+| `/loa`, `/staff` | LOA and Staff panel (permission-gated) |
+
+- Home content: `app/page.js`. Its styles are all prefixed `mh-` and live in `app/home.css`; the line icons and logo mark are in `components/HomeParts.js`.
+- The home page has its own header and footer (`HomeTopbar` in `components/SiteShell.js`). It shares the same sign-in / account panel as the rest of the site. Every other page keeps the gateway top bar.
+- The home page always uses the orange look and ignores the White / Black theme setting.
+- To change the departments shown on the home page, edit the `DEPARTMENTS` list at the top of `app/page.js`.
+- Migros Rush keeps best scores in the browser (`localStorage`, key `migros_rush_runs`). Nothing is stored in Supabase.
+- Links that used to point to `/` for careers now point to `/careers`, and the "Back" links on other pages say "Back to home".

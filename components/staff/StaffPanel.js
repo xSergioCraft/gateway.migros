@@ -34,7 +34,7 @@ export function StaffPanel({ staff, onPostingsChanged }) {
 
   return (
     <div className="staff-wrap">
-      <Link href="/" className="back-link">&larr; Back to careers</Link>
+      <Link href="/" className="back-link">&larr; Back to home</Link>
       <div className="staff-head">
         <h1 className="role-title">Staff panel</h1>
         <span className="level-badge manager">{perms.size} permission{perms.size === 1 ? "" : "s"}</span>

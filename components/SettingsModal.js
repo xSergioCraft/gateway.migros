@@ -171,7 +171,7 @@ export default function SettingsModal({ settings, updateSettings, saveState, onC
               <Segmented
                 value={settings.startPage}
                 onChange={(v) => updateSettings({ startPage: v })}
-                options={[{ id: "/", label: "Careers" }, { id: "/schedule", label: "Schedule" }]}
+                options={[{ id: "/", label: "Home" }, { id: "/careers", label: "Careers" }, { id: "/schedule", label: "Schedule" }]}
               />
               <button
                 className="btn btn-ghost btn-sm"

@@ -1,308 +1,302 @@
 "use client";
 
-import { useEffect, useState, Fragment } from "react";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useSite } from "@/components/SiteShell";
-import { useCountdown, questionsToPages } from "@/components/shared";
+import { Icon, BrandMark } from "@/components/HomeParts";
 
-function sentenceCount(txt) {
-  return (txt.match(/[.!?]+(\s|$)/g) || []).length;
-}
+const DEPARTMENTS = [
+  { icon: "apple", name: "Fresh Produce", text: "Crisp fruit, leafy greens and seasonal picks stocked daily." },
+  { icon: "bread", name: "Bakery", text: "Warm bread and pastries baked every morning." },
+  { icon: "basket", name: "Grocery", text: "Everyday essentials and trusted household brands." },
+  { icon: "cup", name: "Drinks", text: "Cold brews, juices and bottled beverages." },
+  { icon: "bottle", name: "Dairy & Deli", text: "Milk, cheese and counter-sliced favourites." },
+  { icon: "gift", name: "Seasonal", text: "Limited-time products and community favourites." },
+];
 
-function Landing({ postings, onApply }) {
-  return (
-    <>
-      <div className="hero">
-        <div className="eyebrow"><span className="dot"></span>NOW HIRING</div>
-        <h1>Want to join the Staff Team?</h1>
-        <p>Explore careers across our fast-growing, highly organized, and forever-expanding retail community.</p>
-      </div>
-      <div className="listings">
-        {postings.length === 0 && (
-          <p style={{ textAlign: "center", color: "var(--muted)" }}>No open positions right now.</p>
-        )}
-        {postings.map((job) => (
-          <JobCard key={job.slug} job={job} onApply={onApply} />
-        ))}
-      </div>
-    </>
-  );
-}
+/* ---------- Migros Rush (60 second mini-game) ---------- */
 
-function JobCard({ job, onApply }) {
-  const isFutureScheduled = job.status === "scheduled" && job.scheduled_open_at && new Date(job.scheduled_open_at) > new Date();
-  const countdown = useCountdown(isFutureScheduled ? job.scheduled_open_at : null);
+const GOOD_ICONS = ["apple", "bottle", "box", "bread", "basket"];
+const ROUND_SECONDS = 60;
+const RUNS_KEY = "migros_rush_runs";
 
-  return (
-    <div className="job-card">
-      <div className="job-stub"></div>
-      <div className="job-body">
-        <div className="job-top">
-          <div>
-            <p className="job-title">{job.title}</p>
-            <p className="job-dept">{job.dept}</p>
-          </div>
-          <span className={"status-pill " + (isFutureScheduled ? "job-scheduled" : "open")}>
-            {isFutureScheduled ? "SCHEDULED" : "OPEN"}
-          </span>
-        </div>
-        <p className="job-meta">{job.req_count} requirements</p>
-        <div className="job-foot">
-          <span className="job-req">Migros Corporation {job.dept} Department Applications</span>
-          {isFutureScheduled ? (
-            <div className="job-countdown-wrap">
-              <span className="job-countdown-label">OPENS IN</span>
-              <span className="job-countdown-value">{countdown}</span>
-            </div>
-          ) : (
-            <button className="btn btn-amber" onClick={() => onApply(job.slug)}>View &amp; Apply</button>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
+// What the board shows before anyone presses play.
+const EXAMPLE_CELLS = [
+  { kind: "good", icon: "apple" },
+  { kind: "good", icon: "bottle" },
+  { kind: "" },
+  { kind: "bad", icon: "x" },
+  { kind: "good", icon: "bread", hot: true },
+  { kind: "good", icon: "box" },
+];
 
-function Apply({ posting, blacklisted, section, setSection, answers, setAnswers, authUser, openProfile, onBack, onSubmit }) {
-  const sections = questionsToPages(posting.questions || []);
-  const totalSections = sections.length;
-  const pageImages = posting.page_images || {};
-
-  return (
-    <div className="apply-wrap">
-      <div>
-        <button className="back-link" onClick={onBack}>&larr; Back to careers</button>
-        <h1 className="role-title">{posting.title}</h1>
-        <div className="tag-row">
-          <span className="tag">📍 <b>{posting.location}</b></span>
-          <span className="tag">💰 <b>{posting.pay}</b></span>
-          <span className="tag">🕓 <b>{posting.job_type}</b></span>
-        </div>
-
-        <div className="role-block">
-          <h3>About the role</h3>
-          <p>{posting.about}</p>
-          <p className="signoff">{(posting.signoff || "").split("\n").map((l, i) => <span key={i}>{l}<br /></span>)}</p>
-        </div>
-
-        <div className="role-block">
-          <h3>Activity requirements</h3>
-          <p>{posting.activity}</p>
-        </div>
-
-        <div className="role-block">
-          <h3>Key responsibilities</h3>
-          <ul>{(posting.responsibilities || []).map((r, i) => <li key={i}>{r}</li>)}</ul>
-        </div>
-
-        <div className="role-block">
-          <h3>Requirements</h3>
-          <ul>{(posting.requirements || []).map((r, i) => <li key={i}>{r}</li>)}</ul>
-        </div>
-      </div>
-
-      <div className="form-card">
-        <div className="form-card-head">
-          <h2>Apply for this position</h2>
-          <p>Join our team and make an impact on the community.</p>
-        </div>
-        <div className="form-card-body">
-          {blacklisted ? (
-            <p className="auth-hint">You're not eligible to apply to this position right now.</p>
-          ) : (
-            <>
-              {section === 0 && (
-                <IdentityStep authUser={authUser} openProfile={openProfile} onContinue={() => setSection(1)} totalSections={totalSections} image={pageImages["0"]} />
-              )}
-              {section >= 1 && section <= totalSections && (
-                <QuestionSection
-                  section={section}
-                  totalSections={totalSections}
-                  questions={sections[section - 1]}
-                  setSection={setSection}
-                  answers={answers}
-                  setAnswers={setAnswers}
-                  onSubmit={onSubmit}
-                  image={pageImages[String(section)]}
-                />
-              )}
-              {section > totalSections && section !== 0 && <Confirm image={pageImages["final"]} />}
-            </>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function PageImage({ src }) {
-  if (!src) return null;
-  return (
-    <div style={{ margin: "-4px 0 18px", borderRadius: 10, overflow: "hidden" }}>
-      <img src={src} alt="" style={{ width: "100%", maxHeight: 180, objectFit: "cover", display: "block" }} />
-    </div>
-  );
-}
-
-function IdentityStep({ authUser, openProfile, onContinue, totalSections, image }) {
-  return (
-    <>
-      <PageImage src={image} />
-      <div className="section-label">SECTION 0 OF {totalSections} · VERIFY IDENTITY</div>
-      {authUser ? (
-        <>
-          <div className="identity-card">
-            {authUser.avatarUrl && <img className="identity-avatar" src={authUser.avatarUrl} alt="" />}
-            <div>
-              <div className="identity-name">@{authUser.username}</div>
-              <div className="identity-meta">Roblox ID: {authUser.robloxId}</div>
-              <span className="identity-role">{authUser.role}</span>
-            </div>
-          </div>
-          <div className="form-nav" style={{ justifyContent: "flex-end" }}>
-            <button className="btn btn-primary" onClick={onContinue}>Start application &rarr;</button>
-          </div>
-        </>
-      ) : (
-        <>
-          <p className="auth-hint">
-            You need to sign in with your Migros Corporation account to apply. Your Roblox identity, group role, and application status are tied to that account.
-          </p>
-          <button className="btn btn-amber btn-block" onClick={openProfile}>Sign in or create an account</button>
-        </>
-      )}
-    </>
-  );
-}
-
-function QuestionSection({ section, totalSections, questions, setSection, answers, setAnswers, onSubmit, image }) {
-  const dots = Array.from({ length: totalSections }, (_, i) => {
-    const idx = i + 1;
-    let cls = "step-dot";
-    if (idx < section) cls += " done";
-    else if (idx === section) cls += " current";
-    return <div key={idx} className={cls}></div>;
+function randomCells() {
+  return Array.from({ length: 6 }, () => {
+    const r = Math.random();
+    if (r < 0.38) return { kind: "" };
+    if (r < 0.8) return { kind: "good", icon: GOOD_ICONS[Math.floor(Math.random() * GOOD_ICONS.length)] };
+    return { kind: "bad", icon: "x" };
   });
-
-  function next() {
-    const missing = questions.filter((q) => !(answers[q.id] || "").trim());
-    if (missing.length) {
-      alert("Please answer every question in this section before continuing.");
-      return;
-    }
-    if (section === totalSections) onSubmit();
-    else setSection(section + 1);
-  }
-
-  return (
-    <>
-      <PageImage src={image} />
-      <div className="section-progress">{dots}</div>
-      <div className="section-label">SECTION {section} OF {totalSections}</div>
-      {questions.map((q) => {
-        const val = answers[q.id] || "";
-        const sc = sentenceCount(val);
-        return (
-          <div className="field" key={q.id}>
-            <label>{q.label} <span className="req">*</span></label>
-            <div className="hint">A minimum of 4 sentences is expected. Single-sentence answers will not be accepted.</div>
-            <textarea
-              placeholder="Your answer..."
-              value={val}
-              onChange={(e) => setAnswers({ ...answers, [q.id]: e.target.value })}
-            />
-            <div className="count">{sc} sentence{sc === 1 ? "" : "s"} detected</div>
-          </div>
-        );
-      })}
-      <div className="form-nav">
-        <button className="btn btn-ghost" onClick={() => setSection(Math.max(0, section - 1))}>&larr; Previous</button>
-        <button className="btn btn-primary" onClick={next}>
-          {section === totalSections ? "Submit application" : "Next"} &rarr;
-        </button>
-      </div>
-    </>
-  );
 }
 
-function Confirm({ image }) {
+function MigrosRush() {
+  const [phase, setPhase] = useState("idle"); // idle | playing | over
+  const [cells, setCells] = useState(EXAMPLE_CELLS);
+  const [score, setScore] = useState(620);
+  const [combo, setCombo] = useState(1.5);
+  const [secondsLeft, setSecondsLeft] = useState(18);
+  const [runs, setRuns] = useState([]);
+  const [showBoard, setShowBoard] = useState(false);
+  const [lastPoints, setLastPoints] = useState(null);
+
+  // The interval callbacks read these instead of state so they never see stale values.
+  const scoreRef = useRef(0);
+  const comboRef = useRef(1);
+  const endAtRef = useRef(0);
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(RUNS_KEY) || "[]");
+      if (Array.isArray(saved)) setRuns(saved.filter((n) => Number.isFinite(n)).slice(0, 5));
+    } catch {}
+  }, []);
+
+  useEffect(() => {
+    if (phase !== "playing") return undefined;
+
+    const tick = setInterval(() => {
+      const left = Math.max(0, Math.ceil((endAtRef.current - Date.now()) / 1000));
+      setSecondsLeft(left);
+      if (left <= 0) finish();
+    }, 200);
+    const spawn = setInterval(() => setCells(randomCells()), 850);
+
+    function finish() {
+      clearInterval(tick);
+      clearInterval(spawn);
+      const final = scoreRef.current;
+      setCells(Array.from({ length: 6 }, () => ({ kind: "" })));
+      setLastPoints(final);
+      setPhase("over");
+      setRuns((prev) => {
+        const next = [...prev, final].sort((a, b) => b - a).slice(0, 5);
+        try { localStorage.setItem(RUNS_KEY, JSON.stringify(next)); } catch {}
+        return next;
+      });
+    }
+
+    return () => {
+      clearInterval(tick);
+      clearInterval(spawn);
+    };
+  }, [phase]);
+
+  function start() {
+    scoreRef.current = 0;
+    comboRef.current = 1;
+    endAtRef.current = Date.now() + ROUND_SECONDS * 1000;
+    setScore(0);
+    setCombo(1);
+    setSecondsLeft(ROUND_SECONDS);
+    setCells(randomCells());
+    setLastPoints(null);
+    setShowBoard(false);
+    setPhase("playing");
+  }
+
+  function pick(i) {
+    if (phase !== "playing") return;
+    const cell = cells[i];
+    if (!cell.kind) return;
+    if (cell.kind === "good") {
+      scoreRef.current += Math.round(10 * comboRef.current);
+      comboRef.current = Math.min(3, comboRef.current + 0.25);
+    } else {
+      scoreRef.current = Math.max(0, scoreRef.current - 20);
+      comboRef.current = 1;
+    }
+    setScore(scoreRef.current);
+    setCombo(comboRef.current);
+    setCells((cs) => cs.map((c, j) => (j === i ? { kind: "" } : c)));
+  }
+
+  const hint =
+    phase === "playing" ? "Tap fresh stock, skip spoiled"
+    : phase === "over" ? `Round over · final score ${lastPoints}`
+    : "Example round · press play";
+
   return (
-    <div className="confirm-box">
-      <PageImage src={image} />
-      <div className="stamp">✓</div>
-      <h3>Application submitted</h3>
-      <p>Your responses have been saved to your Migros Corporation personnel file.<br />
-      Results are posted in #careers once every application has been reviewed.</p>
+    <div className="mh-feature-card">
+      <div className="mh-feature-copy">
+        <span className="mh-eyebrow"><Icon name="gamepad" />Migros Games</span>
+        <h2>60 seconds. One fresh run.</h2>
+        <p>
+          Migros Rush is a quick warm-up between shifts. Grab fresh stock, dodge spoiled items, keep your combo going
+          and beat your best score.
+        </p>
+        <div className="mh-feature-actions">
+          <button type="button" className="mh-btn mh-btn-solid mh-btn-sm" onClick={start} disabled={phase === "playing"}>
+            <Icon name="gamepad" />{phase === "playing" ? "Playing…" : phase === "over" ? "Play again" : "Play Migros Rush"}
+          </button>
+          <button
+            type="button"
+            className="mh-btn mh-btn-outline mh-btn-sm"
+            aria-expanded={showBoard}
+            onClick={() => setShowBoard((v) => !v)}
+          >
+            <Icon name="trophy" />Leaderboard
+          </button>
+        </div>
+        <div className="mh-feature-meta">
+          <span><Icon name="clock" />60 second rounds</span>
+          <span><Icon name="apple" />Combo up to x3</span>
+          <span><Icon name="trophy" />Best runs saved on this device</span>
+        </div>
+      </div>
+
+      <div className="mh-game">
+        <div className="mh-game-panel">
+          <div className="mh-stats">
+            <div className="mh-stat"><small>Score</small><b>{score}</b></div>
+            <div className="mh-stat"><small>Time</small><b>{secondsLeft}s</b></div>
+            <div className="mh-stat"><small>Combo</small><b>x{combo.toFixed(2)}</b></div>
+          </div>
+          <div className="mh-board">
+            {cells.map((c, i) => (
+              <button
+                key={i}
+                type="button"
+                className={"mh-cell" + (c.kind ? " " + c.kind : " empty") + (c.hot ? " hot" : "")}
+                disabled={phase !== "playing"}
+                aria-label={c.kind === "good" ? "Fresh item" : c.kind === "bad" ? "Spoiled item" : "Empty shelf"}
+                onClick={() => pick(i)}
+              >
+                {c.kind ? <Icon name={c.icon} /> : null}
+              </button>
+            ))}
+          </div>
+          <div className="mh-hint">{hint}</div>
+
+          {showBoard && (
+            <div className="mh-lb">
+              <h3><Icon name="trophy" />Your best runs</h3>
+              <ol>
+                {runs.length === 0 && <li><span>No runs yet</span><b>–</b></li>}
+                {runs.map((s, i) => (
+                  <li key={i}><span>#{i + 1}</span><b>{s}</b></li>
+                ))}
+              </ol>
+              <p>Scores are kept in this browser only.</p>
+              <button type="button" className="mh-btn mh-btn-outline mh-btn-sm" onClick={() => setShowBoard(false)}>
+                Back to game
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
 
-export default function Page() {
-  const { authUser, openProfile, fetchMe } = useSite();
-  const [view, setView] = useState("landing"); // landing | apply
-  const [postings, setPostings] = useState([]);
-  const [selectedSlug, setSelectedSlug] = useState(null);
-  const [posting, setPosting] = useState(null);
-  const [blacklisted, setBlacklisted] = useState(false);
-  const [section, setSection] = useState(0);
-  const [answers, setAnswers] = useState({});
+/* ---------- Page ---------- */
 
-  useEffect(() => { fetchPostings(); }, []);
-
-  async function fetchPostings() {
-    const res = await fetch("/api/postings");
-    const data = await res.json();
-    setPostings(data.postings || []);
-  }
-
-  async function openApply(slug) {
-    const res = await fetch(`/api/postings/${slug}`);
-    const data = await res.json();
-    if (!res.ok) {
-      alert(data.error || "This posting is no longer available.");
-      return;
-    }
-    setPosting(data.posting);
-    setBlacklisted(!!data.blacklisted);
-    setSelectedSlug(slug);
-    setSection(0);
-    setAnswers({});
-    setView("apply");
-  }
-
-  async function submitApplication() {
-    const res = await fetch("/api/application", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ jobSlug: selectedSlug, answers }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      alert(data.error || "Could not submit your application.");
-      return;
-    }
-    const totalSections = questionsToPages(posting.questions || []).length;
-    setSection(totalSections + 1);
-    await fetchMe();
-  }
+export default function HomePage() {
+  const { authUser, openProfile } = useSite();
 
   return (
-    <>
-      {view === "landing" && <Landing postings={postings} onApply={openApply} />}
+    <div className="mh-page">
+      <section className="mh-hero">
+        <div className="mh-wrap">
+          <Link href="/careers" className="mh-pill"><Icon name="store" />Now hiring</Link>
+          <h1>Your Local Market, Every Day<span className="mh-dot">.</span></h1>
+          <p className="mh-lede">
+            Fresh groceries, trusted brands and a friendly community, all in one supermarket roleplay on Roblox.
+          </p>
+          <div className="mh-hero-actions">
+            <Link href="/careers" className="mh-btn mh-btn-solid">Join Our Team <Icon name="arrow" /></Link>
+            <Link href="/schedule" className="mh-btn mh-btn-ghost">View Sessions <Icon name="arrow" /></Link>
+          </div>
+        </div>
+      </section>
 
-      {view === "apply" && posting && (
-        <Apply
-          posting={posting}
-          blacklisted={blacklisted}
-          section={section}
-          setSection={setSection}
-          answers={answers}
-          setAnswers={setAnswers}
-          authUser={authUser}
-          openProfile={openProfile}
-          onBack={() => setView("landing")}
-          onSubmit={submitApplication}
-        />
-      )}
-    </>
+      <section className="mh-quick" aria-label="Quick links">
+        <div className="mh-wrap">
+          <div className="mh-quick-grid">
+            <a href="#departments" className="mh-quick-item">
+              <div><strong>Departments</strong><span className="mh-d">Explore the teams keeping Migros running</span></div>
+              <Icon name="arrow" />
+            </a>
+            <Link href="/schedule" className="mh-quick-item">
+              <div><strong>Sessions</strong><span className="mh-d">Join scheduled shifts and community events</span></div>
+              <Icon name="arrow" />
+            </Link>
+            <Link href="/careers" className="mh-quick-item">
+              <div><strong>Careers</strong><span className="mh-d">Apply to join the Migros staff team</span></div>
+              <Icon name="arrow" />
+            </Link>
+            <button type="button" className="mh-quick-item" onClick={openProfile}>
+              <div>
+                <strong>{authUser ? "Your account" : "Sign in"}</strong>
+                <span className="mh-d">{authUser ? "Applications, LOA and settings" : "Track applications and sign up for sessions"}</span>
+              </div>
+              <Icon name="arrow" />
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section className="mh-feature">
+        <div className="mh-wrap">
+          <MigrosRush />
+        </div>
+      </section>
+
+      <section className="mh-offer" id="departments">
+        <div className="mh-wrap">
+          <div className="mh-offer-head">
+            <span className="mh-pill"><Icon name="store" />What we offer</span>
+            <h2>6 departments, one local market.</h2>
+          </div>
+          <div className="mh-dept-grid">
+            {DEPARTMENTS.map((d) => (
+              <article className="mh-dept" key={d.name}>
+                <div className="mh-ico"><Icon name={d.icon} /></div>
+                <h3>{d.name}</h3>
+                <p>{d.text}</p>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <div className="mh-footer" role="contentinfo">
+        <div className="mh-wrap mh-foot-grid">
+          <div>
+            <Link href="/" className="mh-brand" aria-label="Migros Corporation home">
+              <BrandMark />
+              <span className="mh-brand-text">
+                <span className="mh-brand-name" style={{ color: "var(--mh-fg)" }}>Migros Corporation</span>
+                <span className="mh-brand-sub">Your local market, every day</span>
+              </span>
+            </Link>
+            <p>A community-focused Roblox supermarket with fresh groceries and friendly service every day of the week.</p>
+          </div>
+          <nav className="mh-foot-col" aria-label="Footer">
+            <h4>Explore</h4>
+            <ul>
+              <li><Link href="/schedule">Sessions</Link></li>
+              <li><Link href="/careers">Careers</Link></li>
+              <li><a href="#departments">Departments</a></li>
+            </ul>
+          </nav>
+        </div>
+        <div className="mh-legal">
+          <div className="mh-wrap">
+            Migros Corporation is a Roblox Shopping Community and is not affiliated with, endorsed by, or connected to
+            Migros Corporation SA or any real retail company.
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }

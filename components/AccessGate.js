@@ -9,7 +9,7 @@ export function AccessGate({ reason, area = "this page" }) {
   const { openProfile } = useSite();
   return (
     <div className="staff-wrap">
-      <Link href="/" className="back-link">&larr; Back to careers</Link>
+      <Link href="/" className="back-link">&larr; Back to home</Link>
       <h1 className="role-title">{reason === "anonymous" ? "Sign in required" : "No access"}</h1>
       {reason === "anonymous" ? (
         <>

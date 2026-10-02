@@ -1,4 +1,5 @@
 import "./globals.css";
+import "./home.css";
 import { SiteProvider } from "@/components/SiteShell";
 
 export const metadata = {

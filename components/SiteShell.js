@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCountdown } from "./shared";
 import SettingsModal from "./SettingsModal";
+import { Icon, BrandMark } from "./HomeParts";
 import { DEFAULT_SETTINGS, normalizeSettings } from "@/lib/userSettings";
 
 // Paths that require staff permissions. If the user logs out while on one of
@@ -237,8 +238,48 @@ export function SiteProvider({ children }) {
 
   const value = { authUser, authLoading, staff, maintenance, fetchMe, openProfile, settings, updateSettings, openSettings };
 
+  // The home page ("/") has its own orange header and footer; every other page keeps the gateway top bar.
+  const isHome = pathname === "/";
+
+  // Same sign-in / account panel for both headers.
+  const profilePanel = profileOpen ? (
+    <ProfilePanel
+      authUser={authUser}
+      authTab={authTab}
+      setAuthTab={setAuthTab}
+      authBusy={authBusy}
+      authError={authError}
+      loginForm={loginForm}
+      setLoginForm={setLoginForm}
+      handleLogin={handleLogin}
+      registerUsername={registerUsername}
+      setRegisterUsername={setRegisterUsername}
+      registerStep={registerStep}
+      registerData={registerData}
+      registerPassword={registerPassword}
+      setRegisterPassword={setRegisterPassword}
+      handleRegisterStart={handleRegisterStart}
+      handleRegisterComplete={handleRegisterComplete}
+      requestCode={requestCode}
+      handleLogout={handleLogout}
+      resetAuthFlow={resetAuthFlow}
+      openSettings={openSettings}
+    />
+  ) : null;
+
   return (
     <SiteContext.Provider value={value}>
+      {isHome ? (
+        <HomeTopbar
+          authUser={authUser}
+          authLoading={authLoading}
+          staff={staff}
+          hasAnyLoaPermission={hasAnyLoaPermission}
+          onToggleProfile={() => setProfileOpen((v) => !v)}
+          onSignIn={openProfile}
+          profilePanel={profilePanel}
+        />
+      ) : (
       <div className="topbar">
         <Link href="/" className="brand" style={{ textDecoration: "none", color: "inherit" }}>
           <div className="brand-mark">M</div>
@@ -248,6 +289,7 @@ export function SiteProvider({ children }) {
           </div>
         </Link>
         <div className="topbar-right">
+          <Link href="/careers" className={navClass("/careers")}>Careers</Link>
           <Link href="/schedule" className={navClass("/schedule")}>Schedule</Link>
           {hasAnyLoaPermission && <Link href="/loa" className={navClass("/loa")}>LOA</Link>}
           {staff && <Link href="/staff" className={navClass("/staff")}>Staff panel</Link>}
@@ -255,32 +297,10 @@ export function SiteProvider({ children }) {
           <button className="profile-btn" onClick={() => setProfileOpen((v) => !v)}>
             {authUser?.avatarUrl ? <img src={authUser.avatarUrl} alt="" /> : <span>👤</span>}
           </button>
-          {profileOpen && (
-            <ProfilePanel
-              authUser={authUser}
-              authTab={authTab}
-              setAuthTab={setAuthTab}
-              authBusy={authBusy}
-              authError={authError}
-              loginForm={loginForm}
-              setLoginForm={setLoginForm}
-              handleLogin={handleLogin}
-              registerUsername={registerUsername}
-              setRegisterUsername={setRegisterUsername}
-              registerStep={registerStep}
-              registerData={registerData}
-              registerPassword={registerPassword}
-              setRegisterPassword={setRegisterPassword}
-              handleRegisterStart={handleRegisterStart}
-              handleRegisterComplete={handleRegisterComplete}
-              requestCode={requestCode}
-              handleLogout={handleLogout}
-              resetAuthFlow={resetAuthFlow}
-              openSettings={openSettings}
-            />
-          )}
+          {profilePanel}
         </div>
       </div>
+      )}
 
       {settingsOpen && authUser && (
         <SettingsModal
@@ -298,10 +318,84 @@ export function SiteProvider({ children }) {
         children
       )}
 
-      <footer>
-        Migros Corporation is a Roblox Shopping Community and is not affiliated with, endorsed by, or connected to Migros Corporation SA or any real retail company.
-      </footer>
+      {!isHome && (
+        <footer>
+          Migros Corporation is a Roblox Shopping Community and is not affiliated with, endorsed by, or connected to Migros Corporation SA or any real retail company.
+        </footer>
+      )}
     </SiteContext.Provider>
+  );
+}
+
+// Orange header used only on the home page. Same account panel and permissions as the gateway top bar.
+function HomeTopbar({ authUser, authLoading, staff, hasAnyLoaPermission, onToggleProfile, onSignIn, profilePanel }) {
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  const links = [
+    { href: "/", label: "Home", current: true },
+    { href: "/schedule", label: "Sessions" },
+    { href: "/#departments", label: "Departments" },
+    { href: "/careers", label: "Careers" },
+    ...(hasAnyLoaPermission ? [{ href: "/loa", label: "LOA" }] : []),
+    ...(staff ? [{ href: "/staff", label: "Staff panel" }] : []),
+  ];
+
+  return (
+    <header className="mh-header">
+      <div className="mh-wrap mh-nav">
+        <Link href="/" className="mh-brand" aria-label="Migros Corporation home">
+          <BrandMark />
+          <span className="mh-brand-text">
+            <span className="mh-brand-name">Migros</span>
+            <span className="mh-brand-sub">Corporation</span>
+          </span>
+        </Link>
+
+        <nav className="mh-nav-links" aria-label="Main">
+          {links.map((l) => (
+            <Link key={l.label} href={l.href} aria-current={l.current ? "page" : undefined}>{l.label}</Link>
+          ))}
+        </nav>
+
+        <div className="mh-nav-right">
+          {authLoading ? null : authUser ? (
+            <>
+              <span className="mh-user">@{authUser.username}</span>
+              <button type="button" className="mh-avatar" onClick={onToggleProfile} aria-label="Open your account">
+                {authUser.avatarUrl ? <img src={authUser.avatarUrl} alt="" /> : <Icon name="user" />}
+              </button>
+            </>
+          ) : (
+            <button type="button" className="mh-signin" onClick={onSignIn}>
+              <Icon name="login" />Sign in
+            </button>
+          )}
+          <button
+            type="button"
+            className="mh-menu-btn"
+            aria-label="Open menu"
+            aria-expanded={menuOpen}
+            aria-controls="mh-mobile-menu"
+            onClick={() => setMenuOpen((v) => !v)}
+          >
+            <Icon name="menu" />
+          </button>
+          {profilePanel}
+        </div>
+      </div>
+
+      <div id="mh-mobile-menu" className={"mh-mobile-menu" + (menuOpen ? " open" : "")}>
+        <div className="mh-wrap">
+          <ul>
+            {links.map((l) => (
+              <li key={l.label}>
+                <Link href={l.href} aria-current={l.current ? "page" : undefined} onClick={() => setMenuOpen(false)}>{l.label}</Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+    </header>
   );
 }
 

@@ -12,7 +12,7 @@ export function SessionsBoard({ sessions, authUser, onToggleRsvp, openProfile })
 
   return (
     <div className="staff-wrap">
-      <Link href="/" className="back-link">&larr; Back to careers</Link>
+      <Link href="/" className="back-link">&larr; Back to home</Link>
       <div className="staff-head">
         <h1 className="role-title">Schedule Board</h1>
       </div>

@@ -1,0 +1,308 @@
+"use client";
+
+import { useEffect, useState, Fragment } from "react";
+import { useSite } from "@/components/SiteShell";
+import { useCountdown, questionsToPages } from "@/components/shared";
+
+function sentenceCount(txt) {
+  return (txt.match(/[.!?]+(\s|$)/g) || []).length;
+}
+
+function Landing({ postings, onApply }) {
+  return (
+    <>
+      <div className="hero">
+        <div className="eyebrow"><span className="dot"></span>NOW HIRING</div>
+        <h1>Want to join the Staff Team?</h1>
+        <p>Explore careers across our fast-growing, highly organized, and forever-expanding retail community.</p>
+      </div>
+      <div className="listings">
+        {postings.length === 0 && (
+          <p style={{ textAlign: "center", color: "var(--muted)" }}>No open positions right now.</p>
+        )}
+        {postings.map((job) => (
+          <JobCard key={job.slug} job={job} onApply={onApply} />
+        ))}
+      </div>
+    </>
+  );
+}
+
+function JobCard({ job, onApply }) {
+  const isFutureScheduled = job.status === "scheduled" && job.scheduled_open_at && new Date(job.scheduled_open_at) > new Date();
+  const countdown = useCountdown(isFutureScheduled ? job.scheduled_open_at : null);
+
+  return (
+    <div className="job-card">
+      <div className="job-stub"></div>
+      <div className="job-body">
+        <div className="job-top">
+          <div>
+            <p className="job-title">{job.title}</p>
+            <p className="job-dept">{job.dept}</p>
+          </div>
+          <span className={"status-pill " + (isFutureScheduled ? "job-scheduled" : "open")}>
+            {isFutureScheduled ? "SCHEDULED" : "OPEN"}
+          </span>
+        </div>
+        <p className="job-meta">{job.req_count} requirements</p>
+        <div className="job-foot">
+          <span className="job-req">Migros Corporation {job.dept} Department Applications</span>
+          {isFutureScheduled ? (
+            <div className="job-countdown-wrap">
+              <span className="job-countdown-label">OPENS IN</span>
+              <span className="job-countdown-value">{countdown}</span>
+            </div>
+          ) : (
+            <button className="btn btn-amber" onClick={() => onApply(job.slug)}>View &amp; Apply</button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Apply({ posting, blacklisted, section, setSection, answers, setAnswers, authUser, openProfile, onBack, onSubmit }) {
+  const sections = questionsToPages(posting.questions || []);
+  const totalSections = sections.length;
+  const pageImages = posting.page_images || {};
+
+  return (
+    <div className="apply-wrap">
+      <div>
+        <button className="back-link" onClick={onBack}>&larr; Back to careers</button>
+        <h1 className="role-title">{posting.title}</h1>
+        <div className="tag-row">
+          <span className="tag">📍 <b>{posting.location}</b></span>
+          <span className="tag">💰 <b>{posting.pay}</b></span>
+          <span className="tag">🕓 <b>{posting.job_type}</b></span>
+        </div>
+
+        <div className="role-block">
+          <h3>About the role</h3>
+          <p>{posting.about}</p>
+          <p className="signoff">{(posting.signoff || "").split("\n").map((l, i) => <span key={i}>{l}<br /></span>)}</p>
+        </div>
+
+        <div className="role-block">
+          <h3>Activity requirements</h3>
+          <p>{posting.activity}</p>
+        </div>
+
+        <div className="role-block">
+          <h3>Key responsibilities</h3>
+          <ul>{(posting.responsibilities || []).map((r, i) => <li key={i}>{r}</li>)}</ul>
+        </div>
+
+        <div className="role-block">
+          <h3>Requirements</h3>
+          <ul>{(posting.requirements || []).map((r, i) => <li key={i}>{r}</li>)}</ul>
+        </div>
+      </div>
+
+      <div className="form-card">
+        <div className="form-card-head">
+          <h2>Apply for this position</h2>
+          <p>Join our team and make an impact on the community.</p>
+        </div>
+        <div className="form-card-body">
+          {blacklisted ? (
+            <p className="auth-hint">You're not eligible to apply to this position right now.</p>
+          ) : (
+            <>
+              {section === 0 && (
+                <IdentityStep authUser={authUser} openProfile={openProfile} onContinue={() => setSection(1)} totalSections={totalSections} image={pageImages["0"]} />
+              )}
+              {section >= 1 && section <= totalSections && (
+                <QuestionSection
+                  section={section}
+                  totalSections={totalSections}
+                  questions={sections[section - 1]}
+                  setSection={setSection}
+                  answers={answers}
+                  setAnswers={setAnswers}
+                  onSubmit={onSubmit}
+                  image={pageImages[String(section)]}
+                />
+              )}
+              {section > totalSections && section !== 0 && <Confirm image={pageImages["final"]} />}
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function PageImage({ src }) {
+  if (!src) return null;
+  return (
+    <div style={{ margin: "-4px 0 18px", borderRadius: 10, overflow: "hidden" }}>
+      <img src={src} alt="" style={{ width: "100%", maxHeight: 180, objectFit: "cover", display: "block" }} />
+    </div>
+  );
+}
+
+function IdentityStep({ authUser, openProfile, onContinue, totalSections, image }) {
+  return (
+    <>
+      <PageImage src={image} />
+      <div className="section-label">SECTION 0 OF {totalSections} · VERIFY IDENTITY</div>
+      {authUser ? (
+        <>
+          <div className="identity-card">
+            {authUser.avatarUrl && <img className="identity-avatar" src={authUser.avatarUrl} alt="" />}
+            <div>
+              <div className="identity-name">@{authUser.username}</div>
+              <div className="identity-meta">Roblox ID: {authUser.robloxId}</div>
+              <span className="identity-role">{authUser.role}</span>
+            </div>
+          </div>
+          <div className="form-nav" style={{ justifyContent: "flex-end" }}>
+            <button className="btn btn-primary" onClick={onContinue}>Start application &rarr;</button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="auth-hint">
+            You need to sign in with your Migros Corporation account to apply. Your Roblox identity, group role, and application status are tied to that account.
+          </p>
+          <button className="btn btn-amber btn-block" onClick={openProfile}>Sign in or create an account</button>
+        </>
+      )}
+    </>
+  );
+}
+
+function QuestionSection({ section, totalSections, questions, setSection, answers, setAnswers, onSubmit, image }) {
+  const dots = Array.from({ length: totalSections }, (_, i) => {
+    const idx = i + 1;
+    let cls = "step-dot";
+    if (idx < section) cls += " done";
+    else if (idx === section) cls += " current";
+    return <div key={idx} className={cls}></div>;
+  });
+
+  function next() {
+    const missing = questions.filter((q) => !(answers[q.id] || "").trim());
+    if (missing.length) {
+      alert("Please answer every question in this section before continuing.");
+      return;
+    }
+    if (section === totalSections) onSubmit();
+    else setSection(section + 1);
+  }
+
+  return (
+    <>
+      <PageImage src={image} />
+      <div className="section-progress">{dots}</div>
+      <div className="section-label">SECTION {section} OF {totalSections}</div>
+      {questions.map((q) => {
+        const val = answers[q.id] || "";
+        const sc = sentenceCount(val);
+        return (
+          <div className="field" key={q.id}>
+            <label>{q.label} <span className="req">*</span></label>
+            <div className="hint">A minimum of 4 sentences is expected. Single-sentence answers will not be accepted.</div>
+            <textarea
+              placeholder="Your answer..."
+              value={val}
+              onChange={(e) => setAnswers({ ...answers, [q.id]: e.target.value })}
+            />
+            <div className="count">{sc} sentence{sc === 1 ? "" : "s"} detected</div>
+          </div>
+        );
+      })}
+      <div className="form-nav">
+        <button className="btn btn-ghost" onClick={() => setSection(Math.max(0, section - 1))}>&larr; Previous</button>
+        <button className="btn btn-primary" onClick={next}>
+          {section === totalSections ? "Submit application" : "Next"} &rarr;
+        </button>
+      </div>
+    </>
+  );
+}
+
+function Confirm({ image }) {
+  return (
+    <div className="confirm-box">
+      <PageImage src={image} />
+      <div className="stamp">✓</div>
+      <h3>Application submitted</h3>
+      <p>Your responses have been saved to your Migros Corporation personnel file.<br />
+      Results are posted in #careers once every application has been reviewed.</p>
+    </div>
+  );
+}
+
+export default function Page() {
+  const { authUser, openProfile, fetchMe } = useSite();
+  const [view, setView] = useState("landing"); // landing | apply
+  const [postings, setPostings] = useState([]);
+  const [selectedSlug, setSelectedSlug] = useState(null);
+  const [posting, setPosting] = useState(null);
+  const [blacklisted, setBlacklisted] = useState(false);
+  const [section, setSection] = useState(0);
+  const [answers, setAnswers] = useState({});
+
+  useEffect(() => { fetchPostings(); }, []);
+
+  async function fetchPostings() {
+    const res = await fetch("/api/postings");
+    const data = await res.json();
+    setPostings(data.postings || []);
+  }
+
+  async function openApply(slug) {
+    const res = await fetch(`/api/postings/${slug}`);
+    const data = await res.json();
+    if (!res.ok) {
+      alert(data.error || "This posting is no longer available.");
+      return;
+    }
+    setPosting(data.posting);
+    setBlacklisted(!!data.blacklisted);
+    setSelectedSlug(slug);
+    setSection(0);
+    setAnswers({});
+    setView("apply");
+  }
+
+  async function submitApplication() {
+    const res = await fetch("/api/application", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ jobSlug: selectedSlug, answers }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      alert(data.error || "Could not submit your application.");
+      return;
+    }
+    const totalSections = questionsToPages(posting.questions || []).length;
+    setSection(totalSections + 1);
+    await fetchMe();
+  }
+
+  return (
+    <>
+      {view === "landing" && <Landing postings={postings} onApply={openApply} />}
+
+      {view === "apply" && posting && (
+        <Apply
+          posting={posting}
+          blacklisted={blacklisted}
+          section={section}
+          setSection={setSection}
+          answers={answers}
+          setAnswers={setAnswers}
+          authUser={authUser}
+          openProfile={openProfile}
+          onBack={() => setView("landing")}
+          onSubmit={submitApplication}
+        />
+      )}
+    </>
+  );
+}
