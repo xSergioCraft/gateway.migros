@@ -6,12 +6,17 @@ import { useSite } from "@/components/SiteShell";
 import { Icon, BrandMark } from "@/components/HomeParts";
 
 const DEPARTMENTS = [
-  { icon: "apple", name: "Fresh Produce", text: "Crisp fruit, leafy greens and seasonal picks stocked daily." },
-  { icon: "bread", name: "Bakery", text: "Warm bread and pastries baked every morning." },
-  { icon: "basket", name: "Grocery", text: "Everyday essentials and trusted household brands." },
-  { icon: "cup", name: "Drinks", text: "Cold brews, juices and bottled beverages." },
-  { icon: "bottle", name: "Dairy & Deli", text: "Milk, cheese and counter-sliced favourites." },
-  { icon: "gift", name: "Seasonal", text: "Limited-time products and community favourites." },
+
+  { icon: "briefcase", name: "Executive Department", text: "Leads the corporation and oversees strategic decisions." },
+
+  { icon: "users", name: "Human Resources", text: "Manages recruitment, staff support and employee development." },
+
+  { icon: "megaphone", name: "Public Affairs", text: "Handles public relations, partnerships and community engagement." },
+
+  { icon: "chart", name: "Management", text: "Supervises operations and ensures departments run efficiently." },
+
+  { icon: "code", name: "Development", text: "Creates, maintains and improves projects and systems." },
+
 ];
 
 /* ---------- Migros Rush (60 second mini-game) ---------- */
