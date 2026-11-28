@@ -7,15 +7,17 @@ import { Icon, BrandMark } from "@/components/HomeParts";
 
 const DEPARTMENTS = [
 
-  { icon: "briefcase", name: "Executive Department", text: "Leads the corporation and oversees strategic decisions." },
+  { icon: "briefcase", name: "Store Colleague", text: "Handles daily store operations, assists customers and ensures shelves are stocked and organized." },
 
-  { icon: "users", name: "Human Resources", text: "Manages recruitment, staff support and employee development." },
+  { icon: "briefcase", name: "Security Guard", text: "Maintains store safety, prevents disruptive behavior and ensures a secure environment for customers and staff." },
 
-  { icon: "megaphone", name: "Public Affairs", text: "Handles public relations, partnerships and community engagement." },
+  { icon: "briefcase", name: "Supervision Team", text: "Oversees staff performance, monitors daily operations and ensures employees follow company standards." },
 
-  { icon: "chart", name: "Management", text: "Supervises operations and ensures departments run efficiently." },
+  { icon: "briefcase", name: "Corporate Team", text: "Manages corporate affairs, company policies and administrative operations to support the corporation." },
 
-  { icon: "code", name: "Development", text: "Creates, maintains and improves projects and systems." },
+  { icon: "briefcase", name: "Development Team", text: "Creates, maintains and improves the corporation's games, systems and technological projects." },
+
+  { icon: "briefcase", name: "Ownership Team", text: "Oversees the corporation's leadership, makes major decisions and guides its long-term vision and growth." }
 
 ];
 
