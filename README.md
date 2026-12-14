@@ -648,3 +648,21 @@ Defaults, validation and the list of keys: `lib/userSettings.js`. API: `GET/PATC
 - To change the departments shown on the home page, edit the `DEPARTMENTS` list at the top of `app/page.js`.
 - Migros Rush keeps best scores in the browser (`localStorage`, key `migros_rush_runs`). Nothing is stored in Supabase.
 - Links that used to point to `/` for careers now point to `/careers`, and the "Back" links on other pages say "Back to home".
+
+## 18. Loading screen (Staff panel > Loading screen)
+
+A Discord-style loading screen: animated Migros logo, rotating "What's new" / tip notes, progress bar, an owners strip, and a transition into the site when it finishes. Everything has Migros defaults and is editable by staff.
+
+**Setup (once):** run `schema_loading_screen.sql` in the Supabase SQL Editor. It creates the settings table and the public `loading-screen` storage bucket used for uploaded images / videos. Until you run it the site simply shows the Migros defaults (nothing breaks), but saving from the panel needs the table.
+
+**Permissions (Whitelist > new "Loading Screen" section):**
+- `loadingscreen.manage` — full control: timing, transition, logo, colors, background (color / image / video), notes, tips, owners.
+- `loadingscreen.notes` — content only: update notes, tips, owners and status text. Cannot change the look.
+
+**What staff can change:** brand name and tagline, custom logo and its animation, 6 theme colors (+ presets), background (animated default, solid color, image or video with darken/blur), notes and tips (type, custom label, title, text, small image, order), rotation speed and shuffle, owners with avatars, status lines, how often it shows (once per session / daily / always), minimum and maximum time, Skip button, and the exit transition (Iris, Doors, Fly to header, Fade). A live preview (desktop / phone / full screen) updates as you edit. Uploads go straight to Supabase Storage (images up to 8 MB, videos up to 50 MB); you can also paste a link.
+
+**Notes**
+- Add `?loadingscreen=1` to any page address to force the loading screen for testing.
+- Saved changes reach visitors within about a minute (the setting is cached for 60 s, and flushed when you press Save).
+- The root layout is now rendered per request (`dynamic = "force-dynamic"`) so the loading screen can use the saved theme from the very first paint, without a flash.
+- Visitors with "reduce motion" (system or account setting) get a plain fade instead of the animated transition. Without JavaScript the loading screen is not shown.

@@ -25,7 +25,7 @@ export function useSite() {
   return ctx;
 }
 
-export function SiteProvider({ children }) {
+export function SiteProvider({ children, overlay = null }) {
   const router = useRouter();
   const pathname = usePathname();
 
@@ -323,6 +323,9 @@ export function SiteProvider({ children }) {
           Migros Corporation is a Roblox Shopping Community and is not affiliated with, endorsed by, or connected to Migros Corporation SA or any real retail company.
         </footer>
       )}
+
+      {/* Full-screen overlays that must survive the maintenance swap above (the loading screen). */}
+      {overlay}
     </SiteContext.Provider>
   );
 }

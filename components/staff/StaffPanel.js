@@ -6,6 +6,7 @@ import { AccountsTab } from "@/components/staff/AccountsTab";
 import { ApplicationsTab } from "@/components/staff/ApplicationsTab";
 import { BlacklistTab } from "@/components/staff/BlacklistTab";
 import { LoaTab } from "@/components/staff/LoaTab";
+import { LoadingScreenTab } from "@/components/staff/LoadingScreenTab";
 import { LogsTab } from "@/components/staff/LogsTab";
 import { MaintenanceTab } from "@/components/staff/MaintenanceTab";
 import { PostingsTab } from "@/components/staff/PostingsTab";
@@ -25,6 +26,7 @@ export function StaffPanel({ staff, onPostingsChanged }) {
     { key: "blacklist", label: "Blacklist", visible: has("blacklist.manage") },
     { key: "sessions", label: "Sessions", visible: has("sessions.manage") },
     { key: "whitelist", label: "Whitelist", visible: has("whitelist.manage") },
+    { key: "loadingscreen", label: "Loading screen", visible: has("loadingscreen.manage") || has("loadingscreen.notes") },
     { key: "maintenance", label: "Maintenance", visible: has("maintenance.manage") },
     { key: "accounts", label: "Accounts", visible: has("accounts.reset_verification") },
     { key: "logs", label: "Logs", visible: has("logs.view") },
@@ -56,6 +58,7 @@ export function StaffPanel({ staff, onPostingsChanged }) {
           {tab === "blacklist" && has("blacklist.manage") && <BlacklistTab />}
           {tab === "sessions" && has("sessions.manage") && <SessionsTab permissions={perms} myUsername={staff.username} />}
           {tab === "whitelist" && has("whitelist.manage") && <WhitelistTab />}
+          {tab === "loadingscreen" && (has("loadingscreen.manage") || has("loadingscreen.notes")) && <LoadingScreenTab />}
           {tab === "maintenance" && has("maintenance.manage") && <MaintenanceTab />}
           {tab === "accounts" && has("accounts.reset_verification") && <AccountsTab />}
           {tab === "logs" && has("logs.view") && <LogsTab />}
