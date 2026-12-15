@@ -15,7 +15,8 @@ export async function GET(req) {
     .order("created_at", { ascending: false });
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-  return NextResponse.json({ whitelist: data || [], catalog: PERMISSIONS });
+  const { data: badges } = await supabase.from("badges").select("slug, name").order("sort_order", { ascending: true });
+  return NextResponse.json({ whitelist: data || [], catalog: PERMISSIONS, badges: badges || [] });
 }
 
 export async function POST(req) {

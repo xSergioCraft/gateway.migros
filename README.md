@@ -666,3 +666,56 @@ A Discord-style loading screen: animated Migros logo, rotating "What's new" / ti
 - Saved changes reach visitors within about a minute (the setting is cached for 60 s, and flushed when you press Save).
 - The root layout is now rendered per request (`dynamic = "force-dynamic"`) so the loading screen can use the saved theme from the very first paint, without a flash.
 - Visitors with "reduce motion" (system or account setting) get a plain fade instead of the animated transition. Without JavaScript the loading screen is not shown.
+
+## 7. Profiles, badges and profile moderation
+
+Every account now has a Discord-style profile (banner, picture, display name,
+pronouns, bio, online status, custom status, links, accent color, badges and
+group role) at `/profile/<username>`.
+
+### 7.1 Run the migration
+
+Supabase → **SQL Editor** → paste `schema_profiles.sql` → **Run**. It adds the
+profile columns to `users`, the `badges` / `user_badges` tables (with a few
+starter badges) and a public `profile-media` storage bucket. Safe to re-run.
+
+### 7.2 What users can do
+
+Account panel → **Edit profile** (or **Settings → Profile**): live preview, upload
+a profile picture and banner (PNG/JPG/WEBP/GIF, 4 MB / 8 MB), pick colors,
+pronouns, status (online / away / do not disturb / invisible), a custom status,
+up to 3 links, hide individual badges, and choose who can see the profile
+(everyone / signed-in members / only me). "Online" is real: the site sends a
+heartbeat every 2 minutes and shows people offline after ~6 minutes of silence.
+Session hosts on the schedule link to their profile.
+
+### 7.3 Badges
+
+Badges show as an icon, a text tag, or both (set per badge). Create them in
+**Staff panel → Accounts → Badge catalog** (emoji or uploaded image, color,
+order). Award them from **Accounts → Manage → Badges**, or from SQL (examples at
+the bottom of `schema_profiles.sql`). Awarding sends the user a Discord DM if they
+linked their ID (toggle: Settings → Notifications → "Badges & profile moderation").
+
+### 7.4 Moderation
+
+**Accounts → Manage → Moderation**: clear parts of a profile (name, pronouns,
+bio, picture, banner, status, links), lock fields for 24 h / 7 d / 30 d / until
+lifted (or everything), and hide a profile. A reason is required, shown to the
+user and written to the Logs; the History tab lists everything done to that account.
+
+### 7.5 New whitelist permissions
+
+| Permission | Allows |
+| --- | --- |
+| `accounts.view` | Open the Accounts tab and see profiles (read-only) |
+| `profiles.moderate` | Clear profile content |
+| `profiles.restrict` | Lock / unlock profile editing |
+| `profiles.hide` | Hide / unhide a profile |
+| `profiles.view_hidden` | See hidden and private profiles |
+| `badges.manage` | Create, edit, delete badges |
+| `badges.award` | Award / revoke any badge |
+| `badges.award:<slug>` | Award / revoke only that badge (pick them in the Whitelist tab) |
+
+Existing entries keep working: `accounts.reset_verification` still opens the
+Accounts tab, as before.

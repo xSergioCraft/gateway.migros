@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCountdown } from "./shared";
 import SettingsModal from "./SettingsModal";
 import { Icon, BrandMark } from "./HomeParts";
+import { ProfileCard, StatusDot } from "./profile/ProfileCard";
 import { DEFAULT_SETTINGS, normalizeSettings } from "@/lib/userSettings";
 
 // Paths that require staff permissions. If the user logs out while on one of
@@ -47,10 +48,12 @@ export function SiteProvider({ children, overlay = null }) {
 
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState("profile");
   const [saveState, setSaveState] = useState(""); // "", "saving", "saved", "error"
 
-  const fetchMe = useCallback(async () => {
-    setAuthLoading(true);
+  // `silent` refreshes the data without flashing the header's loading state.
+  const fetchMe = useCallback(async (silent = false) => {
+    if (silent !== true) setAuthLoading(true);
     try {
       const res = await fetch("/api/auth/me");
       const data = await res.json();
@@ -81,6 +84,20 @@ export function SiteProvider({ children, overlay = null }) {
     const id = setInterval(fetchMaintenance, 30000); // re-check periodically in case staff flips it while someone's browsing
     return () => clearInterval(id);
   }, [fetchMe, fetchMaintenance]);
+
+  // Heartbeat: keeps "Online" honest. No ping for ~6 minutes = shown offline.
+  useEffect(() => {
+    if (!authUser) return;
+    const ping = () => {
+      if (document.visibilityState === "visible") fetch("/api/account/presence", { method: "POST" }).catch(() => {});
+    };
+    const id = setInterval(ping, 120000);
+    document.addEventListener("visibilitychange", ping);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", ping);
+    };
+  }, [authUser?.robloxId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Apply theme / density / motion to <html> and cache them for the next page load.
   useEffect(() => {
@@ -117,8 +134,9 @@ export function SiteProvider({ children, overlay = null }) {
     }
   }
 
-  function openSettings() {
+  function openSettings(tab = "profile") {
     setProfileOpen(false);
+    setSettingsTab(typeof tab === "string" ? tab : "profile");
     setSaveState("");
     setSettingsOpen(true);
   }
@@ -264,6 +282,7 @@ export function SiteProvider({ children, overlay = null }) {
       handleLogout={handleLogout}
       resetAuthFlow={resetAuthFlow}
       openSettings={openSettings}
+      closePanel={() => setProfileOpen(false)}
     />
   ) : null;
 
@@ -294,9 +313,12 @@ export function SiteProvider({ children, overlay = null }) {
           {hasAnyLoaPermission && <Link href="/loa" className={navClass("/loa")}>LOA</Link>}
           {staff && <Link href="/staff" className={navClass("/staff")}>Staff panel</Link>}
           <span>{authLoading ? "..." : authUser ? "@" + authUser.username : "Not signed in"}</span>
-          <button className="profile-btn" onClick={() => setProfileOpen((v) => !v)}>
-            {authUser?.avatarUrl ? <img src={authUser.avatarUrl} alt="" /> : <span>👤</span>}
-          </button>
+          <span className="pf-nav-avatar">
+            <button className="profile-btn" onClick={() => setProfileOpen((v) => !v)}>
+              {authUser?.avatarUrl ? <img src={authUser.avatarUrl} alt="" /> : <span>👤</span>}
+            </button>
+            {authUser?.card?.presence && <StatusDot presence={authUser.card.presence} />}
+          </span>
           {profilePanel}
         </div>
       </div>
@@ -304,6 +326,9 @@ export function SiteProvider({ children, overlay = null }) {
 
       {settingsOpen && authUser && (
         <SettingsModal
+          key={settingsTab}
+          initialTab={settingsTab}
+          onProfileSaved={() => fetchMe(true)}
           settings={settings}
           updateSettings={updateSettings}
           saveState={saveState}
@@ -364,9 +389,12 @@ function HomeTopbar({ authUser, authLoading, staff, hasAnyLoaPermission, onToggl
           {authLoading ? null : authUser ? (
             <>
               <span className="mh-user">@{authUser.username}</span>
-              <button type="button" className="mh-avatar" onClick={onToggleProfile} aria-label="Open your account">
-                {authUser.avatarUrl ? <img src={authUser.avatarUrl} alt="" /> : <Icon name="user" />}
-              </button>
+              <span className="pf-nav-avatar">
+                <button type="button" className="mh-avatar" onClick={onToggleProfile} aria-label="Open your account">
+                  {authUser.avatarUrl ? <img src={authUser.avatarUrl} alt="" /> : <Icon name="user" />}
+                </button>
+                {authUser.card?.presence && <StatusDot presence={authUser.card.presence} />}
+              </span>
             </>
           ) : (
             <button type="button" className="mh-signin" onClick={onSignIn}>
@@ -430,20 +458,26 @@ function ProfilePanel({
   loginForm, setLoginForm, handleLogin,
   registerUsername, setRegisterUsername, registerStep, registerData,
   registerPassword, setRegisterPassword, handleRegisterStart, handleRegisterComplete,
-  requestCode, handleLogout, resetAuthFlow, openSettings,
+  requestCode, handleLogout, resetAuthFlow, openSettings, closePanel,
 }) {
   if (authUser) {
     return (
       <div className="profile-panel">
         <div className="panel-head"><h3>Your account</h3></div>
         <div className="panel-body">
-          <div className="identity-card">
-            {authUser.avatarUrl && <img className="identity-avatar" src={authUser.avatarUrl} alt="" />}
-            <div>
-              <div className="identity-name">@{authUser.username}</div>
-              <div className="identity-meta">Roblox ID: {authUser.robloxId}</div>
-              <span className="identity-role">{authUser.role}</span>
-            </div>
+          {authUser.profileMod?.hidden && (
+            <div className="pf-notice">Staff hid your profile from other members.</div>
+          )}
+          {authUser.profileMod?.lockedFields?.length > 0 && (
+            <div className="pf-notice">Staff restricted editing of parts of your profile.</div>
+          )}
+          <div className="pf-panel-card">
+            <ProfileCard card={authUser.card} variant="compact" />
+          </div>
+          <div className="identity-meta" style={{ marginBottom: 4 }}>Roblox ID: {authUser.robloxId}</div>
+          <div className="pf-panel-actions">
+            <Link href={"/profile/" + encodeURIComponent(authUser.username)} className="btn btn-ghost btn-sm" onClick={closePanel}>View profile</Link>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => openSettings("profile")}>Edit profile</button>
           </div>
 
           <div className="app-list">
@@ -476,7 +510,7 @@ function ProfilePanel({
 
           <DiscordLinkField initial={authUser.discordUserId} />
 
-          <button className="btn btn-amber btn-block btn-sm" style={{ marginTop: 16 }} onClick={openSettings}>
+          <button className="btn btn-amber btn-block btn-sm" style={{ marginTop: 16 }} onClick={() => openSettings("profile")}>
             ⚙ Settings
           </button>
           <button className="btn btn-ghost btn-block btn-sm" style={{ marginTop: 8 }} onClick={handleLogout}>

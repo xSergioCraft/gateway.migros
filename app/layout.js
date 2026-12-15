@@ -1,6 +1,7 @@
 import "./globals.css";
 import "./home.css";
 import "./loading.css";
+import "./profile.css";
 import { SiteProvider } from "@/components/SiteShell";
 import LoadingScreen from "@/components/loading/LoadingScreen";
 import { getLoadingScreenConfig } from "@/lib/loadingScreenServer";

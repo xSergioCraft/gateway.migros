@@ -6,6 +6,7 @@ export function WhitelistTab() {
   const [entries, setEntries] = useState(null);
   const [catalog, setCatalog] = useState([]);
   const [forms, setForms] = useState([]);
+  const [badges, setBadges] = useState([]);
   const [form, setForm] = useState({ matchType: "role", matchValue: "", permissions: new Set() });
 
   useEffect(() => { load(); }, []);
@@ -20,6 +21,7 @@ export function WhitelistTab() {
     setEntries(whitelistData.whitelist || []);
     setCatalog(whitelistData.catalog || []);
     setForms(formsData.forms || []);
+    setBadges(whitelistData.badges || []);
   }
 
   function togglePerm(key) {
@@ -73,6 +75,11 @@ export function WhitelistTab() {
       const actionLabel = { view: "View", decide: "Decide", delete: "Delete" }[action];
       return `${f?.title || slug} — ${actionLabel}`;
     }
+    if (key.startsWith("badges.award:")) {
+      const slug = key.slice("badges.award:".length);
+      const b = badges.find((x) => x.slug === slug);
+      return `Award badge: ${b?.name || slug}`;
+    }
     const p = catalog.find((c) => c.key === key);
     return p?.label || key;
   }
@@ -121,6 +128,27 @@ export function WhitelistTab() {
                           <label key={key} className="permission-checkbox">
                             <input type="checkbox" checked={form.permissions.has(key)} onChange={() => togglePerm(key)} />
                             {f.title}
+                          </label>
+                        );
+                      })
+                    )}
+                  </div>
+                )}
+
+                {group === "Badges" && (
+                  <div style={{ marginTop: 8, paddingTop: 8, borderTop: "1px dashed var(--line)" }}>
+                    <div style={{ fontSize: 11.5, color: "var(--muted)", marginBottom: 6 }}>
+                      Or allow awarding / revoking only specific badges (instead of "ANY badge" above):
+                    </div>
+                    {badges.length === 0 ? (
+                      <div style={{ fontSize: 12, color: "var(--muted)" }}>No badges created yet.</div>
+                    ) : (
+                      badges.map((b) => {
+                        const key = `badges.award:${b.slug}`;
+                        return (
+                          <label key={key} className="permission-checkbox">
+                            <input type="checkbox" checked={form.permissions.has(key)} onChange={() => togglePerm(key)} />
+                            {b.name}
                           </label>
                         );
                       })

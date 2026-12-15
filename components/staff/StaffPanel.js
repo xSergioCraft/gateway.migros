@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { hasAnyAccountsPermission } from "@/lib/permissions";
 import { AccountsTab } from "@/components/staff/AccountsTab";
 import { ApplicationsTab } from "@/components/staff/ApplicationsTab";
 import { BlacklistTab } from "@/components/staff/BlacklistTab";
@@ -28,7 +29,7 @@ export function StaffPanel({ staff, onPostingsChanged }) {
     { key: "whitelist", label: "Whitelist", visible: has("whitelist.manage") },
     { key: "loadingscreen", label: "Loading screen", visible: has("loadingscreen.manage") || has("loadingscreen.notes") },
     { key: "maintenance", label: "Maintenance", visible: has("maintenance.manage") },
-    { key: "accounts", label: "Accounts", visible: has("accounts.reset_verification") },
+    { key: "accounts", label: "Accounts", visible: hasAnyAccountsPermission(perms) },
     { key: "logs", label: "Logs", visible: has("logs.view") },
   ];
   const visibleTabs = TABS.filter((t) => t.visible);
@@ -60,7 +61,7 @@ export function StaffPanel({ staff, onPostingsChanged }) {
           {tab === "whitelist" && has("whitelist.manage") && <WhitelistTab />}
           {tab === "loadingscreen" && (has("loadingscreen.manage") || has("loadingscreen.notes")) && <LoadingScreenTab />}
           {tab === "maintenance" && has("maintenance.manage") && <MaintenanceTab />}
-          {tab === "accounts" && has("accounts.reset_verification") && <AccountsTab />}
+          {tab === "accounts" && hasAnyAccountsPermission(perms) && <AccountsTab permissions={perms} />}
           {tab === "logs" && has("logs.view") && <LogsTab />}
         </>
       )}
