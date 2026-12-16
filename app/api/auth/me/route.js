@@ -7,6 +7,8 @@ import { normalizeSettings } from "@/lib/userSettings";
 import { buildCard, getBadgesByUser, readProfile } from "@/lib/profileServer";
 import { activeRestriction, isHidden, lockedFieldIds } from "@/lib/profile";
 
+export const dynamic = "force-dynamic";
+
 export async function GET(req) {
   const token = req.cookies.get(SESSION_COOKIE)?.value;
   const session = token && verifySession(token);
@@ -34,22 +36,21 @@ export async function GET(req) {
       .select("id, start_date, end_date, status, submitted_at")
       .eq("user_id", user.id)
       .order("submitted_at", { ascending: false }),
-    getBadgesByUser(user.id),
-    supabase.from("users").update({ last_seen_at: nowIso }).eq("id", user.id),
+    getBadgesByUser(user.id).catch(() => new Map()),
+    // "last seen" feeds the online status; if the column isn't there yet this just does nothing
+    Promise.resolve(supabase.from("users").update({ last_seen_at: nowIso }).eq("id", user.id)).catch(() => null),
   ]);
 
-  const profile = readProfile(user);
-  const badges = badgeMap.get(user.id) || [];
-  const restriction = activeRestriction(user.profile_mod);
-  const card = buildCard({ ...user, last_seen_at: nowIso }, badges, { robloxAvatarUrl: avatarUrl, role });
-
-  return NextResponse.json({
-    user: {
-      robloxId: user.roblox_id,
-      createdAt: user.created_at,
-      username: user.roblox_username,
+  // Profile extras must never be able to break signing in: if anything in here
+  // throws, the account still loads (with the plain Roblox avatar).
+  let extras = {};
+  try {
+    const profile = readProfile(user);
+    const badges = badgeMap.get(user.id) || [];
+    const restriction = activeRestriction(user.profile_mod);
+    const card = buildCard({ ...user, last_seen_at: nowIso }, badges, { robloxAvatarUrl: avatarUrl, role });
+    extras = {
       avatarUrl: card.avatarUrl || avatarUrl,
-      robloxAvatarUrl: avatarUrl,
       profile,
       card,
       badges, // everything the person owns (the card only shows what they left visible)
@@ -60,6 +61,19 @@ export async function GET(req) {
         hidden: isHidden(user.profile_mod),
         hiddenReason: user.profile_mod?.hidden?.reason || "",
       },
+    };
+  } catch (err) {
+    console.error("auth/me profile extras failed", err);
+  }
+
+  return NextResponse.json({
+    user: {
+      robloxId: user.roblox_id,
+      createdAt: user.created_at,
+      username: user.roblox_username,
+      avatarUrl,
+      robloxAvatarUrl: avatarUrl,
+      ...extras,
       role: role || "Not in group",
       applications: applications || [],
       loaRequests: loaRequests || [],

@@ -7,6 +7,7 @@ import { useCountdown } from "./shared";
 import SettingsModal from "./SettingsModal";
 import { Icon, BrandMark } from "./HomeParts";
 import { ProfileCard, StatusDot } from "./profile/ProfileCard";
+import { ErrorBoundary } from "./ErrorBoundary";
 import { DEFAULT_SETTINGS, normalizeSettings } from "@/lib/userSettings";
 
 // Paths that require staff permissions. If the user logs out while on one of
@@ -50,19 +51,44 @@ export function SiteProvider({ children, overlay = null }) {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsTab, setSettingsTab] = useState("profile");
   const [saveState, setSaveState] = useState(""); // "", "saving", "saved", "error"
+  const [loadFailed, setLoadFailed] = useState(false); // /api/auth/me could not be reached after retries
+
+  // GET with a couple of retries: a cold server or a slow Roblox answer must
+  // not make the site think you're logged out. Returns parsed JSON or null.
+  async function getJsonWithRetry(url, tries = 3) {
+    for (let i = 0; i < tries; i++) {
+      try {
+        const res = await fetch(url);
+        if (res.ok) return await res.json();
+        // 4xx (other than a temporary 503/429) won't change by retrying
+        if (res.status !== 503 && res.status !== 429 && res.status < 500) {
+          try { return await res.json(); } catch { return null; }
+        }
+      } catch {
+        /* network blip: retry */
+      }
+      if (i < tries - 1) await new Promise((r) => setTimeout(r, 700 * (i + 1)));
+    }
+    return null;
+  }
 
   // `silent` refreshes the data without flashing the header's loading state.
+  // If the server can't be reached, whatever we already knew is kept.
   const fetchMe = useCallback(async (silent = false) => {
     if (silent !== true) setAuthLoading(true);
     try {
-      const res = await fetch("/api/auth/me");
-      const data = await res.json();
+      const data = await getJsonWithRetry("/api/auth/me");
+      if (!data) {
+        setLoadFailed(true);
+        return null;
+      }
+      setLoadFailed(false);
       setAuthUser(data.user);
       if (data.user) setSettings(normalizeSettings(data.user.settings));
       if (data.user) {
-        const sRes = await fetch("/api/staff/me");
-        const sData = await sRes.json();
-        setStaff(sData.staff);
+        const sData = await getJsonWithRetry("/api/staff/me", 4);
+        // null = couldn't tell (keep the previous value); {staff: null} = truly no access
+        if (sData) setStaff(sData.staff ?? null);
       } else {
         setStaff(null);
       }
@@ -324,7 +350,16 @@ export function SiteProvider({ children, overlay = null }) {
       </div>
       )}
 
+      {loadFailed && !authUser && (
+        <div className="pf-notice" style={{ margin: "10px 16px", display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }} role="alert">
+          <span>We couldn't load your account (the server didn't answer). If you were logged in, nothing was lost.</span>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => fetchMe()}>Try again</button>
+          <a className="btn btn-ghost btn-sm" href="/api/account/diagnostics" target="_blank" rel="noreferrer">Run diagnostics</a>
+        </div>
+      )}
+
       {settingsOpen && authUser && (
+        <ErrorBoundary onClose={() => setSettingsOpen(false)}>
         <SettingsModal
           key={settingsTab}
           initialTab={settingsTab}
@@ -335,6 +370,7 @@ export function SiteProvider({ children, overlay = null }) {
           authUser={authUser}
           onClose={() => setSettingsOpen(false)}
         />
+        </ErrorBoundary>
       )}
 
       {maintenance?.active && !staff ? (
@@ -474,9 +510,16 @@ function ProfilePanel({
           {authUser.profileMod?.lockedFields?.length > 0 && (
             <div className="pf-notice">Staff restricted editing of parts of your profile.</div>
           )}
-          <div className="pf-panel-card">
-            <ProfileCard card={authUser.card} variant="compact" />
-          </div>
+          {authUser.card ? (
+            <div className="pf-panel-card">
+              <ProfileCard card={authUser.card} variant="compact" />
+            </div>
+          ) : (
+            <div className="identity-card">
+              {authUser.avatarUrl ? <img className="identity-avatar" src={authUser.avatarUrl} alt="" /> : null}
+              <div><div className="identity-name">@{authUser.username}</div><span className="identity-role">{authUser.role}</span></div>
+            </div>
+          )}
           <div className="identity-meta" style={{ marginBottom: 4 }}>Roblox ID: {authUser.robloxId}</div>
           <div className="pf-panel-actions">
             <Link href={"/profile/" + encodeURIComponent(authUser.username)} className="btn btn-ghost btn-sm" onClick={closePanel}>View profile</Link>

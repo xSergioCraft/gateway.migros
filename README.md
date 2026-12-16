@@ -720,9 +720,21 @@ user and written to the Logs; the History tab lists everything done to that acco
 Existing entries keep working: `accounts.reset_verification` still opens the
 Accounts tab, as before.
 
-### 7.6 If staff get "Not authorized" at random
+### 7.6 If something says "Not authorized" or the profile buttons do nothing
 
-Roblox rate-limits server IPs, so the group-role lookup sometimes fails and the
-whitelist matched nothing. The last role seen is now stored on the account
-(`users.group_role`, added by `schema_profiles.sql`) and used whenever Roblox
-doesn't answer. Re-run `schema_profiles.sql` after updating.
+1. Run `schema_profiles.sql` again in Supabase (it is safe to repeat). It also adds
+   `users.group_role` / `group_role_at`, where the last Roblox group role is kept.
+2. While logged in, open **`/api/account/diagnostics`** in the browser. It lists,
+   with yes/no answers and no secrets, whether the environment variables, the
+   database columns/tables, the storage bucket, the session and the Roblox group
+   lookup are OK, and which role the staff check used (live, stored, or none).
+
+How it works: Roblox rate-limits server IPs, so the group-role lookup can fail.
+A role stored less than 5 minutes ago is used without asking Roblox; if Roblox
+doesn't answer, the stored role is used however old it is. If there is neither,
+the site says "temporary, reload" instead of hiding staff access, and keeps
+whatever it already knew. `/api/auth/me` retries three times and a failure in
+the profile part can no longer stop an account from loading.
+
+The `npm warn Unknown env config "cache-dir"` line in the Vercel build log comes from
+the build machine itself, not from this project, and doesn't affect the build.

@@ -11,21 +11,34 @@ import { BadgeChip, ProfileCard } from "./ProfileCard";
 const QUICK_EMOJI = ["😀", "🛒", "📦", "🎧", "☕", "🔥", "🎉", "💤", "📚", "🚧"];
 
 function clone(v) {
-  return JSON.parse(JSON.stringify(v));
+  return JSON.parse(JSON.stringify(v === undefined ? null : v));
+}
+
+// Fills anything missing so the form can never crash on an incomplete profile.
+function withDefaults(p) {
+  const src = p && typeof p === "object" ? p : {};
+  return {
+    ...DEFAULT_PROFILE,
+    ...src,
+    customStatus: { ...DEFAULT_PROFILE.customStatus, ...(src.customStatus || {}) },
+    show: { ...DEFAULT_PROFILE.show, ...(src.show || {}) },
+    links: Array.isArray(src.links) ? src.links : [],
+    hiddenBadges: Array.isArray(src.hiddenBadges) ? src.hiddenBadges : [],
+  };
 }
 
 // Settings -> Profile. Edits a local draft with a live preview; nothing is
 // stored until "Save profile". Anything staff locked is disabled with a reason.
 export function ProfileEditor({ authUser, onSaved, onClose }) {
-  const [saved, setSaved] = useState(() => clone(authUser.profile));
-  const [draft, setDraft] = useState(() => clone(authUser.profile));
+  const [saved, setSaved] = useState(() => withDefaults(clone(authUser.profile)));
+  const [draft, setDraft] = useState(() => withDefaults(clone(authUser.profile)));
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState("");
   const [message, setMessage] = useState({ type: "", text: "" });
   const avatarInput = useRef(null);
   const bannerInput = useRef(null);
 
-  const mod = authUser.profileMod || { lockedFields: [] };
+  const mod = { lockedFields: [], ...(authUser.profileMod || {}) };
   const locked = (id) => mod.lockedFields.includes(id);
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(saved), [draft, saved]);
   const set = (patch) => setDraft((d) => ({ ...d, ...patch }));
@@ -86,8 +99,8 @@ export function ProfileEditor({ authUser, onSaved, onClose }) {
         setMessage({ type: "error", text: data.error || "Couldn't save your profile." });
         return;
       }
-      setSaved(clone(data.profile));
-      setDraft(clone(data.profile));
+      setSaved(withDefaults(clone(data.profile)));
+      setDraft(withDefaults(clone(data.profile)));
       setMessage({ type: "ok", text: "Profile saved." });
       await onSaved?.();
     } catch {

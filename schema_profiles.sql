@@ -10,6 +10,7 @@ alter table users add column if not exists last_seen_at timestamptz;
 -- Last Roblox group role we saw for this person. Used when Roblox rate-limits us,
 -- so staff don't get a random "Not authorized".
 alter table users add column if not exists group_role text;
+alter table users add column if not exists group_role_at timestamptz;
 
 -- 2) Badge catalog. `display` decides how it renders: just the icon, just a
 --    text tag, or both. `icon` is an emoji OR the URL of an uploaded image.
