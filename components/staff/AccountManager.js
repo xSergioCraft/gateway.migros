@@ -53,6 +53,11 @@ export function AccountManager({ id, perms, catalog, onClose, onChanged }) {
     setData(json);
   }, [id]);
   useEffect(() => { load(); }, [load]);
+  // keep the status / last seen fresh while the window is open
+  useEffect(() => {
+    const idv = setInterval(() => document.visibilityState === "visible" && load(), 15000);
+    return () => clearInterval(idv);
+  }, [load]);
 
   // Runs a request, shows its error, reloads this account and the list behind it.
   async function act(url, method, body) {

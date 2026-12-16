@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
-import { getAvatarUrl, getGroupRole } from "@/lib/roblox";
+import { getAvatarUrl } from "@/lib/roblox";
+import { resolveGroupRole } from "@/lib/groupRole";
 import { getStaffContext } from "@/lib/staffAuth";
 import { hasAnyAccountsPermission } from "@/lib/permissions";
 import { activeRestriction, isHidden } from "@/lib/profile";
@@ -25,7 +26,7 @@ export async function GET(req, { params }) {
 
   const [robloxAvatarUrl, role, badgeMap, { data: history }] = await Promise.all([
     getAvatarUrl(user.roblox_id),
-    getGroupRole(user.roblox_id),
+    resolveGroupRole(user),
     getBadgesByUser(user.id),
     supabase
       .from("audit_log")

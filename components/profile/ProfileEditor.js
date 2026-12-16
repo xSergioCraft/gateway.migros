@@ -16,7 +16,7 @@ function clone(v) {
 
 // Settings -> Profile. Edits a local draft with a live preview; nothing is
 // stored until "Save profile". Anything staff locked is disabled with a reason.
-export function ProfileEditor({ authUser, onSaved }) {
+export function ProfileEditor({ authUser, onSaved, onClose }) {
   const [saved, setSaved] = useState(() => clone(authUser.profile));
   const [draft, setDraft] = useState(() => clone(authUser.profile));
   const [busy, setBusy] = useState(false);
@@ -314,7 +314,8 @@ export function ProfileEditor({ authUser, onSaved }) {
           <span className={"grow" + (message.type === "error" ? " pf-err" : "")} role="status">
             {message.text || (dirty ? "You have unsaved changes." : "Everything is saved.")}
           </span>
-          <button type="button" className="btn btn-ghost btn-sm" disabled={!dirty || busy} onClick={discard}>Discard</button>
+          <button type="button" className="btn btn-ghost btn-sm" disabled={!dirty || busy} onClick={discard}>Discard changes</button>
+          {onClose && <button type="button" className="btn btn-ghost btn-sm" onClick={() => (!dirty || confirm("Close without saving your changes?")) && onClose()}>Close</button>}
           <button type="button" className="btn btn-amber btn-sm" disabled={!dirty || busy || !!uploading} onClick={save}>{busy ? "Saving…" : "Save profile"}</button>
         </div>
       </div>

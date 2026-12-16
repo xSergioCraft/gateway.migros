@@ -29,7 +29,18 @@ export function AccountsTab({ permissions }) {
   const [managing, setManaging] = useState(null);
   const [catalog, setCatalog] = useState([]);
 
+  const [updatedAt, setUpdatedAt] = useState(null);
+
   useEffect(() => { load(); loadCatalog(); }, []);
+
+  // Statuses change while staff are looking at the list, so refresh it every
+  // 15 s (and when the tab comes back into focus) instead of only on open.
+  useEffect(() => {
+    const tick = () => document.visibilityState === "visible" && load();
+    const id = setInterval(tick, 15000);
+    document.addEventListener("visibilitychange", tick);
+    return () => { clearInterval(id); document.removeEventListener("visibilitychange", tick); };
+  }, []);
 
   async function load() {
     setLoadError("");
@@ -41,6 +52,7 @@ export function AccountsTab({ permissions }) {
       return;
     }
     setAccounts(data.accounts || []);
+    setUpdatedAt(new Date());
   }
 
   async function loadCatalog() {
@@ -105,6 +117,8 @@ export function AccountsTab({ permissions }) {
               {FILTERS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}
             </select>
             <span className="auth-hint" style={{ margin: 0 }}>{filtered.length} of {accounts.length}</span>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={load}>Refresh</button>
+            {updatedAt && <span className="auth-hint" style={{ margin: 0 }}>Auto-updates every 15 s · last {updatedAt.toLocaleTimeString()}</span>}
           </div>
 
           <div className="staff-table-wrap">

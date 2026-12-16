@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { verifySession, SESSION_COOKIE } from "@/lib/jwt";
-import { getAvatarUrl, getGroupRole } from "@/lib/roblox";
+import { getAvatarUrl } from "@/lib/roblox";
+import { resolveGroupRole } from "@/lib/groupRole";
 import { normalizeSettings } from "@/lib/userSettings";
 import { buildCard, getBadgesByUser, readProfile } from "@/lib/profileServer";
 import { activeRestriction, isHidden, lockedFieldIds } from "@/lib/profile";
@@ -22,7 +23,7 @@ export async function GET(req) {
   const nowIso = new Date().toISOString();
   const [avatarUrl, role, { data: applications }, { data: loaRequests }, badgeMap] = await Promise.all([
     getAvatarUrl(user.roblox_id),
-    getGroupRole(user.roblox_id),
+    resolveGroupRole(user),
     supabase
       .from("applications")
       .select("job_slug, status, submitted_at")

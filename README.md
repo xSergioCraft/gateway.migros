@@ -719,3 +719,10 @@ user and written to the Logs; the History tab lists everything done to that acco
 
 Existing entries keep working: `accounts.reset_verification` still opens the
 Accounts tab, as before.
+
+### 7.6 If staff get "Not authorized" at random
+
+Roblox rate-limits server IPs, so the group-role lookup sometimes fails and the
+whitelist matched nothing. The last role seen is now stored on the account
+(`users.group_role`, added by `schema_profiles.sql`) and used whenever Roblox
+doesn't answer. Re-run `schema_profiles.sql` after updating.

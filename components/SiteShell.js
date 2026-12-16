@@ -463,7 +463,10 @@ function ProfilePanel({
   if (authUser) {
     return (
       <div className="profile-panel">
-        <div className="panel-head"><h3>Your account</h3></div>
+        <div className="panel-head has-close">
+          <h3>Your account</h3>
+          <button type="button" className="panel-close" onClick={closePanel} aria-label="Close">×</button>
+        </div>
         <div className="panel-body">
           {authUser.profileMod?.hidden && (
             <div className="pf-notice">Staff hid your profile from other members.</div>
@@ -523,7 +526,10 @@ function ProfilePanel({
 
   return (
     <div className="profile-panel">
-      <div className="panel-head"><h3>Sign in to Migros Corporation</h3></div>
+      <div className="panel-head has-close">
+        <h3>Sign in to Migros Corporation</h3>
+        <button type="button" className="panel-close" onClick={closePanel} aria-label="Close">×</button>
+      </div>
       <div className="panel-body">
         <div className="tabs">
           <button className={"tab-btn" + (authTab === "login" ? " active" : "")} onClick={() => { setAuthTab("login"); resetAuthFlow(); }}>Log in</button>

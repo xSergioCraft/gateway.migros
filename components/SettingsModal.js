@@ -97,7 +97,7 @@ export default function SettingsModal({ settings, updateSettings, saveState, onC
         </div>
 
         <div className="settings-body">
-          {tab === "profile" && <ProfileEditor authUser={authUser} onSaved={onProfileSaved} />}
+          {tab === "profile" && <ProfileEditor authUser={authUser} onSaved={onProfileSaved} onClose={onClose} />}
 
           {tab === "appearance" && (
             <>

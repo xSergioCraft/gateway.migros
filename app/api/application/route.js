@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { verifySession, SESSION_COOKIE } from "@/lib/jwt";
-import { getGroupRole } from "@/lib/roblox";
+import { resolveGroupRole } from "@/lib/groupRole";
 import { isBlacklistedFromForm } from "@/lib/blacklist";
 
 function getSessionUserId(req) {
@@ -22,7 +22,7 @@ export async function POST(req) {
   }
 
   const { data: user } = await supabase.from("users").select("roblox_id, roblox_username").eq("id", userId).maybeSingle();
-  const groupRole = user ? await getGroupRole(user.roblox_id) : null;
+  const groupRole = user ? await resolveGroupRole(user) : null;
 
   const blocked = await isBlacklistedFromForm(supabase, {
     robloxUsername: user?.roblox_username,

@@ -45,7 +45,7 @@ export async function PATCH(req) {
     }
   }
 
-  const { error } = await supabase.from("users").update({ profile: next }).eq("id", user.id);
+  const { error } = await supabase.from("users").update({ profile: next, last_seen_at: new Date().toISOString() }).eq("id", user.id);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
 
   // Replaced / removed pictures are deleted from storage.
