@@ -6,8 +6,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCountdown } from "./shared";
 import SettingsModal from "./SettingsModal";
 import { Icon, BrandMark } from "./HomeParts";
-import { ProfileCard, StatusDot } from "./profile/ProfileCard";
-import { ErrorBoundary } from "./ErrorBoundary";
 import { DEFAULT_SETTINGS, normalizeSettings } from "@/lib/userSettings";
 
 // Paths that require staff permissions. If the user logs out while on one of
@@ -49,46 +47,19 @@ export function SiteProvider({ children, overlay = null }) {
 
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsTab, setSettingsTab] = useState("profile");
   const [saveState, setSaveState] = useState(""); // "", "saving", "saved", "error"
-  const [loadFailed, setLoadFailed] = useState(false); // /api/auth/me could not be reached after retries
 
-  // GET with a couple of retries: a cold server or a slow Roblox answer must
-  // not make the site think you're logged out. Returns parsed JSON or null.
-  async function getJsonWithRetry(url, tries = 3) {
-    for (let i = 0; i < tries; i++) {
-      try {
-        const res = await fetch(url);
-        if (res.ok) return await res.json();
-        // 4xx (other than a temporary 503/429) won't change by retrying
-        if (res.status !== 503 && res.status !== 429 && res.status < 500) {
-          try { return await res.json(); } catch { return null; }
-        }
-      } catch {
-        /* network blip: retry */
-      }
-      if (i < tries - 1) await new Promise((r) => setTimeout(r, 700 * (i + 1)));
-    }
-    return null;
-  }
-
-  // `silent` refreshes the data without flashing the header's loading state.
-  // If the server can't be reached, whatever we already knew is kept.
-  const fetchMe = useCallback(async (silent = false) => {
-    if (silent !== true) setAuthLoading(true);
+  const fetchMe = useCallback(async () => {
+    setAuthLoading(true);
     try {
-      const data = await getJsonWithRetry("/api/auth/me");
-      if (!data) {
-        setLoadFailed(true);
-        return null;
-      }
-      setLoadFailed(false);
+      const res = await fetch("/api/auth/me");
+      const data = await res.json();
       setAuthUser(data.user);
       if (data.user) setSettings(normalizeSettings(data.user.settings));
       if (data.user) {
-        const sData = await getJsonWithRetry("/api/staff/me", 4);
-        // null = couldn't tell (keep the previous value); {staff: null} = truly no access
-        if (sData) setStaff(sData.staff ?? null);
+        const sRes = await fetch("/api/staff/me");
+        const sData = await sRes.json();
+        setStaff(sData.staff);
       } else {
         setStaff(null);
       }
@@ -110,20 +81,6 @@ export function SiteProvider({ children, overlay = null }) {
     const id = setInterval(fetchMaintenance, 30000); // re-check periodically in case staff flips it while someone's browsing
     return () => clearInterval(id);
   }, [fetchMe, fetchMaintenance]);
-
-  // Heartbeat: keeps "Online" honest. No ping for ~6 minutes = shown offline.
-  useEffect(() => {
-    if (!authUser) return;
-    const ping = () => {
-      if (document.visibilityState === "visible") fetch("/api/account/presence", { method: "POST" }).catch(() => {});
-    };
-    const id = setInterval(ping, 120000);
-    document.addEventListener("visibilitychange", ping);
-    return () => {
-      clearInterval(id);
-      document.removeEventListener("visibilitychange", ping);
-    };
-  }, [authUser?.robloxId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Apply theme / density / motion to <html> and cache them for the next page load.
   useEffect(() => {
@@ -160,9 +117,8 @@ export function SiteProvider({ children, overlay = null }) {
     }
   }
 
-  function openSettings(tab = "profile") {
+  function openSettings() {
     setProfileOpen(false);
-    setSettingsTab(typeof tab === "string" ? tab : "profile");
     setSaveState("");
     setSettingsOpen(true);
   }
@@ -308,7 +264,6 @@ export function SiteProvider({ children, overlay = null }) {
       handleLogout={handleLogout}
       resetAuthFlow={resetAuthFlow}
       openSettings={openSettings}
-      closePanel={() => setProfileOpen(false)}
     />
   ) : null;
 
@@ -339,38 +294,22 @@ export function SiteProvider({ children, overlay = null }) {
           {hasAnyLoaPermission && <Link href="/loa" className={navClass("/loa")}>LOA</Link>}
           {staff && <Link href="/staff" className={navClass("/staff")}>Staff panel</Link>}
           <span>{authLoading ? "..." : authUser ? "@" + authUser.username : "Not signed in"}</span>
-          <span className="pf-nav-avatar">
-            <button className="profile-btn" onClick={() => setProfileOpen((v) => !v)}>
-              {authUser?.avatarUrl ? <img src={authUser.avatarUrl} alt="" /> : <span>👤</span>}
-            </button>
-            {authUser?.card?.presence && <StatusDot presence={authUser.card.presence} />}
-          </span>
+          <button className="profile-btn" onClick={() => setProfileOpen((v) => !v)}>
+            {authUser?.avatarUrl ? <img src={authUser.avatarUrl} alt="" /> : <span>👤</span>}
+          </button>
           {profilePanel}
         </div>
       </div>
       )}
 
-      {loadFailed && !authUser && (
-        <div className="pf-notice" style={{ margin: "10px 16px", display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }} role="alert">
-          <span>We couldn't load your account (the server didn't answer). If you were logged in, nothing was lost.</span>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => fetchMe()}>Try again</button>
-          <a className="btn btn-ghost btn-sm" href="/api/account/diagnostics" target="_blank" rel="noreferrer">Run diagnostics</a>
-        </div>
-      )}
-
       {settingsOpen && authUser && (
-        <ErrorBoundary onClose={() => setSettingsOpen(false)}>
         <SettingsModal
-          key={settingsTab}
-          initialTab={settingsTab}
-          onProfileSaved={() => fetchMe(true)}
           settings={settings}
           updateSettings={updateSettings}
           saveState={saveState}
           authUser={authUser}
           onClose={() => setSettingsOpen(false)}
         />
-        </ErrorBoundary>
       )}
 
       {maintenance?.active && !staff ? (
@@ -425,12 +364,9 @@ function HomeTopbar({ authUser, authLoading, staff, hasAnyLoaPermission, onToggl
           {authLoading ? null : authUser ? (
             <>
               <span className="mh-user">@{authUser.username}</span>
-              <span className="pf-nav-avatar">
-                <button type="button" className="mh-avatar" onClick={onToggleProfile} aria-label="Open your account">
-                  {authUser.avatarUrl ? <img src={authUser.avatarUrl} alt="" /> : <Icon name="user" />}
-                </button>
-                {authUser.card?.presence && <StatusDot presence={authUser.card.presence} />}
-              </span>
+              <button type="button" className="mh-avatar" onClick={onToggleProfile} aria-label="Open your account">
+                {authUser.avatarUrl ? <img src={authUser.avatarUrl} alt="" /> : <Icon name="user" />}
+              </button>
             </>
           ) : (
             <button type="button" className="mh-signin" onClick={onSignIn}>
@@ -494,36 +430,20 @@ function ProfilePanel({
   loginForm, setLoginForm, handleLogin,
   registerUsername, setRegisterUsername, registerStep, registerData,
   registerPassword, setRegisterPassword, handleRegisterStart, handleRegisterComplete,
-  requestCode, handleLogout, resetAuthFlow, openSettings, closePanel,
+  requestCode, handleLogout, resetAuthFlow, openSettings,
 }) {
   if (authUser) {
     return (
       <div className="profile-panel">
-        <div className="panel-head has-close">
-          <h3>Your account</h3>
-          <button type="button" className="panel-close" onClick={closePanel} aria-label="Close">×</button>
-        </div>
+        <div className="panel-head"><h3>Your account</h3></div>
         <div className="panel-body">
-          {authUser.profileMod?.hidden && (
-            <div className="pf-notice">Staff hid your profile from other members.</div>
-          )}
-          {authUser.profileMod?.lockedFields?.length > 0 && (
-            <div className="pf-notice">Staff restricted editing of parts of your profile.</div>
-          )}
-          {authUser.card ? (
-            <div className="pf-panel-card">
-              <ProfileCard card={authUser.card} variant="compact" />
+          <div className="identity-card">
+            {authUser.avatarUrl && <img className="identity-avatar" src={authUser.avatarUrl} alt="" />}
+            <div>
+              <div className="identity-name">@{authUser.username}</div>
+              <div className="identity-meta">Roblox ID: {authUser.robloxId}</div>
+              <span className="identity-role">{authUser.role}</span>
             </div>
-          ) : (
-            <div className="identity-card">
-              {authUser.avatarUrl ? <img className="identity-avatar" src={authUser.avatarUrl} alt="" /> : null}
-              <div><div className="identity-name">@{authUser.username}</div><span className="identity-role">{authUser.role}</span></div>
-            </div>
-          )}
-          <div className="identity-meta" style={{ marginBottom: 4 }}>Roblox ID: {authUser.robloxId}</div>
-          <div className="pf-panel-actions">
-            <Link href={"/profile/" + encodeURIComponent(authUser.username)} className="btn btn-ghost btn-sm" onClick={closePanel}>View profile</Link>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => openSettings("profile")}>Edit profile</button>
           </div>
 
           <div className="app-list">
@@ -556,7 +476,7 @@ function ProfilePanel({
 
           <DiscordLinkField initial={authUser.discordUserId} />
 
-          <button className="btn btn-amber btn-block btn-sm" style={{ marginTop: 16 }} onClick={() => openSettings("profile")}>
+          <button className="btn btn-amber btn-block btn-sm" style={{ marginTop: 16 }} onClick={openSettings}>
             ⚙ Settings
           </button>
           <button className="btn btn-ghost btn-block btn-sm" style={{ marginTop: 8 }} onClick={handleLogout}>
@@ -569,10 +489,7 @@ function ProfilePanel({
 
   return (
     <div className="profile-panel">
-      <div className="panel-head has-close">
-        <h3>Sign in to Migros Corporation</h3>
-        <button type="button" className="panel-close" onClick={closePanel} aria-label="Close">×</button>
-      </div>
+      <div className="panel-head"><h3>Sign in to Migros Corporation</h3></div>
       <div className="panel-body">
         <div className="tabs">
           <button className={"tab-btn" + (authTab === "login" ? " active" : "")} onClick={() => { setAuthTab("login"); resetAuthFlow(); }}>Log in</button>

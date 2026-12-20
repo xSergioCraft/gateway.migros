@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { verifySession, SESSION_COOKIE } from "@/lib/jwt";
-import { resolveGroupRole } from "@/lib/groupRole";
+import { getGroupRole } from "@/lib/roblox";
 import { enqueueChannelNotification } from "@/lib/notify";
 import { buildLoaChannelMessage } from "@/lib/messageTemplates";
 import { logAudit } from "@/lib/audit";
@@ -50,7 +50,7 @@ export async function POST(req) {
   const { data: user } = await supabase.from("users").select("*").eq("id", session.userId).maybeSingle();
   if (!user) return NextResponse.json({ error: "Account not found." }, { status: 404 });
 
-  const rank = await resolveGroupRole(user);
+  const rank = await getGroupRole(user.roblox_id);
 
   const permissions = await getStaffPermissions(supabase, { robloxUsername: user.roblox_username, groupRole: rank });
   if (!hasPermission(permissions, "loa.request")) {

@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { timeOptions } from "@/lib/userSettings";
 
 export function useCountdown(targetIso) {
@@ -92,9 +91,9 @@ function Avatar({ username, size = 22 }) {
 export function HostRow({ hostUsername, coHosts }) {
   return (
     <div className="host-row">
-      <Link className="host-chip" href={"/profile/" + encodeURIComponent(hostUsername)}><Avatar username={hostUsername} size={18} />@{hostUsername}</Link>
+      <span className="host-chip"><Avatar username={hostUsername} size={18} />@{hostUsername}</span>
       {(coHosts || []).map((c) => (
-        <Link className="cohost-chip" key={c} href={"/profile/" + encodeURIComponent(c)}><Avatar username={c} size={18} />@{c}</Link>
+        <span className="cohost-chip" key={c}><Avatar username={c} size={18} />@{c}</span>
       ))}
     </div>
   );

@@ -2,10 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { DEFAULT_SETTINGS } from "@/lib/userSettings";
-import { ProfileEditor } from "@/components/profile/ProfileEditor";
 
 const TABS = [
-  { id: "profile", label: "Profile" },
   { id: "appearance", label: "Appearance" },
   { id: "schedule", label: "Schedule" },
   { id: "notifications", label: "Notifications" },
@@ -25,7 +23,6 @@ const NOTIFY_ROWS = [
   { key: "rsvpConfirmation", label: "Sign-up confirmations", hint: "A DM when you sign up for a session." },
   { key: "applicationUpdates", label: "Application decisions", hint: "Accepted or rejected applications." },
   { key: "loaUpdates", label: "LOA decisions", hint: "Approved or rejected leave requests." },
-  { key: "profileUpdates", label: "Badges & profile moderation", hint: "You received a badge, or staff changed or restricted your profile." },
 ];
 
 function Switch({ checked, onChange, label, hint }) {
@@ -52,8 +49,8 @@ function Segmented({ value, options, onChange }) {
   );
 }
 
-export default function SettingsModal({ settings, updateSettings, saveState, onClose, authUser, initialTab = "profile", onProfileSaved }) {
-  const [tab, setTab] = useState(initialTab);
+export default function SettingsModal({ settings, updateSettings, saveState, onClose, authUser }) {
+  const [tab, setTab] = useState("appearance");
 
   useEffect(() => {
     const onKey = (e) => e.key === "Escape" && onClose();
@@ -74,7 +71,7 @@ export default function SettingsModal({ settings, updateSettings, saveState, onC
 
   return (
     <div className="settings-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className={"settings-modal" + (tab === "profile" ? " pf-wide" : "")} role="dialog" aria-modal="true" aria-label="Settings">
+      <div className="settings-modal" role="dialog" aria-modal="true" aria-label="Settings">
         <div className="settings-head">
           <div>
             <h3>Settings</h3>
@@ -97,8 +94,6 @@ export default function SettingsModal({ settings, updateSettings, saveState, onC
         </div>
 
         <div className="settings-body">
-          {tab === "profile" && <ProfileEditor authUser={authUser} onSaved={onProfileSaved} onClose={onClose} />}
-
           {tab === "appearance" && (
             <>
               <h4>Theme</h4>

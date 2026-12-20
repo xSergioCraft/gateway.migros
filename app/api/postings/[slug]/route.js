@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { verifySession, SESSION_COOKIE } from "@/lib/jwt";
-import { resolveGroupRole } from "@/lib/groupRole";
+import { getGroupRole } from "@/lib/roblox";
 import { isBlacklistedFromForm } from "@/lib/blacklist";
 
 export const dynamic = "force-dynamic";
@@ -33,7 +33,7 @@ export async function GET(req, { params }) {
   if (session) {
     const { data: user } = await supabase.from("users").select("roblox_id, roblox_username").eq("id", session.userId).maybeSingle();
     if (user) {
-      const groupRole = await resolveGroupRole(user);
+      const groupRole = await getGroupRole(user.roblox_id);
       blacklisted = await isBlacklistedFromForm(supabase, {
         robloxUsername: user.roblox_username,
         groupRole,
