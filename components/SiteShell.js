@@ -612,7 +612,7 @@ function ProfilePanel({
           </form>
         ) : registerStep === 1 ? (
           <form onSubmit={handleRegisterStart}>
-            <p className="auth-hint">Enter your Roblox username. We'll give you a plain sentence to add to your public bio to verify that you own the account.</p>
+            <p className="auth-hint">Enter your Roblox username. We'll give you six random words to add to your public bio to verify that you own the account.</p>
             <div className="field-sm">
               <label>Roblox username</label>
               <input type="text" required value={registerUsername} onChange={(e) => setRegisterUsername(e.target.value)} />
@@ -622,7 +622,7 @@ function ProfilePanel({
         ) : (
           <form onSubmit={handleRegisterComplete}>
             <p className="auth-hint">
-              Add this sentence to the bio on <strong>@{registerData?.username}</strong>, save it, and make sure your bio is public. Then come back and verify.
+              Add these words to the bio on <strong>@{registerData?.username}</strong>, save it, and make sure your bio is public.
             </p>
             <div className="code-box">{registerData?.code}</div>
             <button
@@ -632,13 +632,13 @@ function ProfilePanel({
               onClick={requestCode}
               style={{ marginBottom: 14 }}
             >
-              {authBusy ? "Generating..." : "Generate a new sentence"}
+              {authBusy ? "Generating..." : "Generate a new code"}
             </button>
             <div className="field-sm">
               <label>Choose a password (min. 8 characters)</label>
               <input type="password" required minLength={8} value={registerPassword} onChange={(e) => setRegisterPassword(e.target.value)} />
             </div>
-            <button className="btn btn-primary btn-block" disabled={authBusy}>{authBusy ? "Verifying..." : "Verify bio & create account"}</button>
+            <button className="btn btn-primary btn-block" disabled={authBusy}>{authBusy ? "Verifying..." : "Verify code & create account"}</button>
           </form>
         )}
       </div>

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import {
-  generateVerificationPhrase,
+  generateVerificationCode,
   getAvatarUrl,
   getUserProfile,
   lookupUserByUsername,
@@ -37,7 +37,7 @@ export async function POST(req) {
       );
     }
 
-    const code = generateVerificationPhrase();
+    const code = generateVerificationCode();
     const { error: saveError } = await supabase.from("users").upsert(
       {
         roblox_id: robloxId,
