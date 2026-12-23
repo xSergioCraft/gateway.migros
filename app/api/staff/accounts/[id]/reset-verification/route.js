@@ -1,9 +1,4 @@
 import { NextResponse } from "next/server";
-import {
-  ACCOUNT_RESET_TTL_MS,
-  createAccountResetToken,
-  hashAccountResetToken,
-} from "@/lib/accountReset";
 import { supabase } from "@/lib/supabase";
 import { getStaffContext } from "@/lib/staffAuth";
 import { hasPermission } from "@/lib/permissions";
@@ -13,8 +8,8 @@ import { logAudit } from "@/lib/audit";
 // editor: `update users set verified = false, password_hash = null where id = ...`.
 // Nothing else about the account is touched - applications, LOA history,
 // session sign-ups, and the linked Discord ID all stay exactly as they were.
-// The person must use the one-time reset link, verify the same Roblox account,
-// and choose a new password.
+// The person must verify the Roblox account in the bio again and choose a new
+// password.
 export async function POST(req, { params }) {
   const ctx = await getStaffContext(req);
   if (!ctx || !hasPermission(ctx.permissions, "accounts.reset_verification")) {
@@ -29,16 +24,14 @@ export async function POST(req, { params }) {
   if (readError) return NextResponse.json({ error: readError.message }, { status: 500 });
   if (!user) return NextResponse.json({ error: "Account not found." }, { status: 404 });
 
-  const resetToken = createAccountResetToken();
-  const resetTokenHash = hashAccountResetToken(resetToken);
-  const createdAt = new Date();
   const { error } = await supabase
     .from("users")
     .update({
       verified: false,
       password_hash: null,
-      verification_code: resetTokenHash,
-      code_created_at: createdAt.toISOString(),
+      force_password_change: false,
+      verification_code: null,
+      code_created_at: null,
     })
     .eq("id", params.id);
 
@@ -51,11 +44,5 @@ export async function POST(req, { params }) {
     target: user.roblox_username,
   });
 
-  const resetUrl = new URL("/api/auth/reset/start", req.url);
-  resetUrl.searchParams.set("token", resetToken);
-  return NextResponse.json({
-    success: true,
-    resetUrl: resetUrl.toString(),
-    expiresInSeconds: Math.floor(ACCOUNT_RESET_TTL_MS / 1000),
-  });
+  return NextResponse.json({ success: true });
 }

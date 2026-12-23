@@ -18,7 +18,6 @@ export function StaffPanel({ staff, onPostingsChanged }) {
   const has = (p) => perms.has(p);
   const hasAnyForms = [...perms].some((p) => p === "forms.manage" || p.startsWith("forms.manage:"));
   const hasAnyApplications = [...perms].some((p) => p === "applications.view" || /^applications\.(view|decide|delete):/.test(p));
-
   const TABS = [
     { key: "applications", label: "Applications", visible: hasAnyApplications },
     { key: "loa", label: "LOA", visible: has("loa.view") },

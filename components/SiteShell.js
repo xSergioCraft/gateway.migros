@@ -32,6 +32,10 @@ export function SiteProvider({ children, overlay = null }) {
   const [authUser, setAuthUser] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [staff, setStaff] = useState(null);
+  const [passwordChangeRequired, setPasswordChangeRequired] = useState(false);
+  const [passwordChangeUsername, setPasswordChangeUsername] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmNewPassword, setConfirmNewPassword] = useState("");
   const [profileOpen, setProfileOpen] = useState(false);
   const [authTab, setAuthTab] = useState("login");
   const [authBusy, setAuthBusy] = useState(false);
@@ -40,8 +44,8 @@ export function SiteProvider({ children, overlay = null }) {
   const [loginForm, setLoginForm] = useState({ username: "", password: "" });
   const [registerStep, setRegisterStep] = useState(1);
   const [registerData, setRegisterData] = useState(null);
+  const [registerUsername, setRegisterUsername] = useState("");
   const [registerPassword, setRegisterPassword] = useState("");
-  const [accountReset, setAccountReset] = useState(false);
 
   const [maintenance, setMaintenance] = useState(null);
 
@@ -55,6 +59,8 @@ export function SiteProvider({ children, overlay = null }) {
       const res = await fetch("/api/auth/me");
       const data = await res.json();
       setAuthUser(data.user);
+      setPasswordChangeRequired(Boolean(data.passwordChangeRequired));
+      setPasswordChangeUsername(data.username || "");
       if (data.user) setSettings(normalizeSettings(data.user.settings));
       if (data.user) {
         const sRes = await fetch("/api/staff/me");
@@ -81,40 +87,6 @@ export function SiteProvider({ children, overlay = null }) {
     const id = setInterval(fetchMaintenance, 30000); // re-check periodically in case staff flips it while someone's browsing
     return () => clearInterval(id);
   }, [fetchMe, fetchMaintenance]);
-
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const accountLink = params.get("accountLink");
-    if (!accountLink) return;
-
-    const isReset = params.get("mode") === "reset" || accountLink === "reset";
-    setAccountReset(isReset);
-    setProfileOpen(true);
-    setAuthTab("register");
-    setRegisterPassword("");
-    if (accountLink === "linked") {
-      setRegisterData({ username: params.get("username") || "your Roblox account" });
-      setRegisterStep(2);
-    } else if (accountLink === "reset") {
-      setRegisterData(null);
-      setRegisterStep(1);
-    } else {
-      setRegisterData(null);
-      setRegisterStep(1);
-      const messages = {
-        unavailable: "Roblox account linking is temporarily unavailable. Please try again later.",
-        cancelled: "Roblox linking was cancelled. You can try again when you're ready.",
-        state: "The Roblox link expired or could not be verified. Please try again.",
-        "already-linked": "This Roblox account already has a Gateway account. Log in instead.",
-        "reset-invalid": "This account reset link is invalid. Ask staff for a new link.",
-        "reset-expired": "This account reset link expired. Ask staff for a new link.",
-        "reset-account-mismatch": "Link the same Roblox account that was originally attached to this Gateway account.",
-        failed: "We couldn't link your Roblox account. Please try again.",
-      };
-      setAuthError(messages[params.get("reason")] || "We couldn't link your Roblox account. Please try again.");
-    }
-    window.history.replaceState({}, "", window.location.pathname);
-  }, []);
 
   // Apply theme / density / motion to <html> and cache them for the next page load.
   useEffect(() => {
@@ -166,6 +138,7 @@ export function SiteProvider({ children, overlay = null }) {
     setAuthError("");
     setRegisterStep(1);
     setRegisterData(null);
+    setRegisterUsername("");
     setRegisterPassword("");
     setLoginForm({ username: "", password: "" });
   }
@@ -175,7 +148,10 @@ export function SiteProvider({ children, overlay = null }) {
   async function afterAuthChange() {
     const user = await fetchMe();
     setProfileOpen(false);
-    setAccountReset(false);
+    setPasswordChangeRequired(false);
+    setPasswordChangeUsername("");
+    setNewPassword("");
+    setConfirmNewPassword("");
     resetAuthFlow();
     const start = user?.settings?.startPage;
     if (start && start !== "/" && pathname === "/") {
@@ -200,15 +176,46 @@ export function SiteProvider({ children, overlay = null }) {
         setAuthError(data.error || "Something went wrong.");
         return;
       }
+      if (data.passwordChangeRequired) {
+        setPasswordChangeRequired(true);
+        const meRes = await fetch("/api/auth/me");
+        const meData = await meRes.json();
+        setPasswordChangeUsername(meData.username || loginForm.username);
+        setProfileOpen(true);
+        setAuthTab("login");
+        setAuthError("");
+        return;
+      }
       await afterAuthChange();
     } finally {
       setAuthBusy(false);
     }
   }
 
-  function handleRobloxLink() {
+  async function handleRegisterStart(e) {
+    e.preventDefault();
+    await requestCode();
+  }
+
+  async function requestCode() {
+    setAuthBusy(true);
     setAuthError("");
-    window.location.assign("/api/auth/roblox/start");
+    try {
+      const res = await fetch("/api/auth/register/start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ username: registerUsername }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAuthError(data.error || "Something went wrong.");
+        return;
+      }
+      setRegisterData(data);
+      setRegisterStep(2);
+    } finally {
+      setAuthBusy(false);
+    }
   }
 
   async function handleRegisterComplete(e) {
@@ -219,7 +226,7 @@ export function SiteProvider({ children, overlay = null }) {
       const res = await fetch("/api/auth/register/complete", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password: registerPassword }),
+        body: JSON.stringify({ robloxId: registerData.robloxId, password: registerPassword }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -232,11 +239,41 @@ export function SiteProvider({ children, overlay = null }) {
     }
   }
 
+  async function handlePasswordChange(e) {
+    e.preventDefault();
+    setAuthBusy(true);
+    setAuthError("");
+    try {
+      const res = await fetch("/api/auth/password/change", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          newPassword,
+          confirmPassword: confirmNewPassword,
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setAuthError(data.error || "Couldn't change your password.");
+        return;
+      }
+      await afterAuthChange();
+    } catch {
+      setAuthError("Network error. Please try again.");
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
   async function handleLogout() {
     await fetch("/api/auth/logout", { method: "POST" });
     setAuthUser(null);
     setStaff(null);
     setProfileOpen(false);
+    setPasswordChangeRequired(false);
+    setPasswordChangeUsername("");
+    setNewPassword("");
+    setConfirmNewPassword("");
     setSettingsOpen(false);
     setSettings(DEFAULT_SETTINGS);
     if (PROTECTED_PREFIXES.some((p) => pathname === p || pathname.startsWith(p + "/"))) {
@@ -255,23 +292,32 @@ export function SiteProvider({ children, overlay = null }) {
   const isHome = pathname === "/";
 
   // Same sign-in / account panel for both headers.
-  const profilePanel = profileOpen ? (
+  const profilePanel = profileOpen || passwordChangeRequired ? (
     <ProfilePanel
       authUser={authUser}
       authTab={authTab}
       setAuthTab={setAuthTab}
       authBusy={authBusy}
       authError={authError}
+      passwordChangeRequired={passwordChangeRequired}
+      passwordChangeUsername={passwordChangeUsername}
+      newPassword={newPassword}
+      setNewPassword={setNewPassword}
+      confirmNewPassword={confirmNewPassword}
+      setConfirmNewPassword={setConfirmNewPassword}
+      handlePasswordChange={handlePasswordChange}
       loginForm={loginForm}
       setLoginForm={setLoginForm}
       handleLogin={handleLogin}
+      registerUsername={registerUsername}
+      setRegisterUsername={setRegisterUsername}
       registerStep={registerStep}
       registerData={registerData}
       registerPassword={registerPassword}
-      accountReset={accountReset}
       setRegisterPassword={setRegisterPassword}
-      handleRobloxLink={handleRobloxLink}
+      handleRegisterStart={handleRegisterStart}
       handleRegisterComplete={handleRegisterComplete}
+      requestCode={requestCode}
       handleLogout={handleLogout}
       resetAuthFlow={resetAuthFlow}
       openSettings={openSettings}
@@ -438,10 +484,54 @@ function MaintenanceOverlay({ message, countdownTo }) {
 
 function ProfilePanel({
   authUser, authTab, setAuthTab, authBusy, authError,
+  passwordChangeRequired, passwordChangeUsername, newPassword, setNewPassword,
+  confirmNewPassword, setConfirmNewPassword, handlePasswordChange,
   loginForm, setLoginForm, handleLogin,
-  registerStep, registerData, registerPassword, accountReset, setRegisterPassword,
-  handleRobloxLink, handleRegisterComplete, handleLogout, resetAuthFlow, openSettings,
+  registerUsername, setRegisterUsername, registerStep, registerData,
+  registerPassword, setRegisterPassword, handleRegisterStart, handleRegisterComplete,
+  requestCode, handleLogout, resetAuthFlow, openSettings,
 }) {
+  if (passwordChangeRequired) {
+    return (
+      <div className="profile-panel">
+        <div className="panel-head"><h3>Choose a new password</h3></div>
+        <div className="panel-body">
+          <p className="auth-hint">
+            Welcome, @{passwordChangeUsername}. Your temporary password only lets you reach this step. Set a new password to continue.
+          </p>
+          {authError && <div className="auth-error">{authError}</div>}
+          <form onSubmit={handlePasswordChange}>
+            <div className="field-sm">
+              <label>New password (min. 8 characters)</label>
+              <input
+                type="password"
+                required
+                minLength={8}
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(event) => setNewPassword(event.target.value)}
+              />
+            </div>
+            <div className="field-sm">
+              <label>Confirm new password</label>
+              <input
+                type="password"
+                required
+                minLength={8}
+                autoComplete="new-password"
+                value={confirmNewPassword}
+                onChange={(event) => setConfirmNewPassword(event.target.value)}
+              />
+            </div>
+            <button className="btn btn-primary btn-block" disabled={authBusy}>
+              {authBusy ? "Changing password..." : "Change password and continue"}
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
   if (authUser) {
     return (
       <div className="profile-panel">
@@ -521,29 +611,34 @@ function ProfilePanel({
             <button className="btn btn-primary btn-block" disabled={authBusy}>{authBusy ? "Signing in..." : "Log in"}</button>
           </form>
         ) : registerStep === 1 ? (
-          <div>
-            <p className="auth-hint">
-              {accountReset
-                ? "Link the original Roblox account to reset its Gateway password."
-                : "Link your Roblox account securely to prove it belongs to you, then choose a Gateway password."}
-            </p>
-            <button type="button" className="btn btn-primary btn-block" onClick={handleRobloxLink}>
-              {accountReset ? "Link original Roblox account" : "Link Roblox account"}
-            </button>
-          </div>
+          <form onSubmit={handleRegisterStart}>
+            <p className="auth-hint">Enter your Roblox username. We'll give you a plain sentence to add to your public bio to verify that you own the account.</p>
+            <div className="field-sm">
+              <label>Roblox username</label>
+              <input type="text" required value={registerUsername} onChange={(e) => setRegisterUsername(e.target.value)} />
+            </div>
+            <button className="btn btn-primary btn-block" disabled={authBusy}>{authBusy ? "Looking up..." : "Continue"}</button>
+          </form>
         ) : (
           <form onSubmit={handleRegisterComplete}>
             <p className="auth-hint">
-              Linked Roblox account: <strong>@{registerData?.username}</strong>.{" "}
-              {accountReset ? "Choose a new password for your Gateway account." : "Choose a Gateway password to finish creating your account."}
+              Add this sentence to the bio on <strong>@{registerData?.username}</strong>, save it, and make sure your bio is public. Then come back and verify.
             </p>
+            <div className="code-box">{registerData?.code}</div>
+            <button
+              type="button"
+              className="btn btn-ghost btn-sm"
+              disabled={authBusy}
+              onClick={requestCode}
+              style={{ marginBottom: 14 }}
+            >
+              {authBusy ? "Generating..." : "Generate a new sentence"}
+            </button>
             <div className="field-sm">
-              <label>{accountReset ? "Choose a new password (min. 8 characters)" : "Choose a password (min. 8 characters)"}</label>
+              <label>Choose a password (min. 8 characters)</label>
               <input type="password" required minLength={8} value={registerPassword} onChange={(e) => setRegisterPassword(e.target.value)} />
             </div>
-            <button className="btn btn-primary btn-block" disabled={authBusy}>
-              {authBusy ? (accountReset ? "Resetting password..." : "Creating account...") : accountReset ? "Reset Gateway password" : "Create Gateway account"}
-            </button>
+            <button className="btn btn-primary btn-block" disabled={authBusy}>{authBusy ? "Verifying..." : "Verify bio & create account"}</button>
           </form>
         )}
       </div>
