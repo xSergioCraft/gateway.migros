@@ -48,7 +48,7 @@ export async function POST(req) {
   const normalizedCode = normalizeVerificationText(user.verification_code);
   if (!bio.trim()) {
     return NextResponse.json(
-      { error: "Roblox's profile API isn't returning bio text yet. Check that your bio is public and saved, wait a minute, then retry. If the code was filtered into hashtags, generate a new one." },
+      { error: "We can't see your bio. In your Roblox privacy settings, set who can see your bio to Everyone, save the bio, wait a minute, then retry." },
       { status: 503 }
     );
   }
