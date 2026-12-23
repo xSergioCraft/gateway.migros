@@ -38,10 +38,10 @@ export function SiteProvider({ children, overlay = null }) {
   const [authError, setAuthError] = useState("");
 
   const [loginForm, setLoginForm] = useState({ username: "", password: "" });
-  const [registerUsername, setRegisterUsername] = useState("");
   const [registerStep, setRegisterStep] = useState(1);
   const [registerData, setRegisterData] = useState(null);
   const [registerPassword, setRegisterPassword] = useState("");
+  const [accountReset, setAccountReset] = useState(false);
 
   const [maintenance, setMaintenance] = useState(null);
 
@@ -81,6 +81,40 @@ export function SiteProvider({ children, overlay = null }) {
     const id = setInterval(fetchMaintenance, 30000); // re-check periodically in case staff flips it while someone's browsing
     return () => clearInterval(id);
   }, [fetchMe, fetchMaintenance]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const accountLink = params.get("accountLink");
+    if (!accountLink) return;
+
+    const isReset = params.get("mode") === "reset" || accountLink === "reset";
+    setAccountReset(isReset);
+    setProfileOpen(true);
+    setAuthTab("register");
+    setRegisterPassword("");
+    if (accountLink === "linked") {
+      setRegisterData({ username: params.get("username") || "your Roblox account" });
+      setRegisterStep(2);
+    } else if (accountLink === "reset") {
+      setRegisterData(null);
+      setRegisterStep(1);
+    } else {
+      setRegisterData(null);
+      setRegisterStep(1);
+      const messages = {
+        unavailable: "Roblox account linking is temporarily unavailable. Please try again later.",
+        cancelled: "Roblox linking was cancelled. You can try again when you're ready.",
+        state: "The Roblox link expired or could not be verified. Please try again.",
+        "already-linked": "This Roblox account already has a Gateway account. Log in instead.",
+        "reset-invalid": "This account reset link is invalid. Ask staff for a new link.",
+        "reset-expired": "This account reset link expired. Ask staff for a new link.",
+        "reset-account-mismatch": "Link the same Roblox account that was originally attached to this Gateway account.",
+        failed: "We couldn't link your Roblox account. Please try again.",
+      };
+      setAuthError(messages[params.get("reason")] || "We couldn't link your Roblox account. Please try again.");
+    }
+    window.history.replaceState({}, "", window.location.pathname);
+  }, []);
 
   // Apply theme / density / motion to <html> and cache them for the next page load.
   useEffect(() => {
@@ -133,7 +167,6 @@ export function SiteProvider({ children, overlay = null }) {
     setRegisterStep(1);
     setRegisterData(null);
     setRegisterPassword("");
-    setRegisterUsername("");
     setLoginForm({ username: "", password: "" });
   }
 
@@ -142,6 +175,7 @@ export function SiteProvider({ children, overlay = null }) {
   async function afterAuthChange() {
     const user = await fetchMe();
     setProfileOpen(false);
+    setAccountReset(false);
     resetAuthFlow();
     const start = user?.settings?.startPage;
     if (start && start !== "/" && pathname === "/") {
@@ -172,30 +206,9 @@ export function SiteProvider({ children, overlay = null }) {
     }
   }
 
-  async function handleRegisterStart(e) {
-    e.preventDefault();
-    await requestCode("classic");
-  }
-
-  async function requestCode(style) {
-    setAuthBusy(true);
+  function handleRobloxLink() {
     setAuthError("");
-    try {
-      const res = await fetch("/api/auth/register/start", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: registerUsername, style }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setAuthError(data.error || "Something went wrong.");
-        return;
-      }
-      setRegisterData(data);
-      setRegisterStep(2);
-    } finally {
-      setAuthBusy(false);
-    }
+    window.location.assign("/api/auth/roblox/start");
   }
 
   async function handleRegisterComplete(e) {
@@ -206,7 +219,7 @@ export function SiteProvider({ children, overlay = null }) {
       const res = await fetch("/api/auth/register/complete", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ robloxId: registerData.robloxId, password: registerPassword }),
+        body: JSON.stringify({ password: registerPassword }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -252,15 +265,13 @@ export function SiteProvider({ children, overlay = null }) {
       loginForm={loginForm}
       setLoginForm={setLoginForm}
       handleLogin={handleLogin}
-      registerUsername={registerUsername}
-      setRegisterUsername={setRegisterUsername}
       registerStep={registerStep}
       registerData={registerData}
       registerPassword={registerPassword}
+      accountReset={accountReset}
       setRegisterPassword={setRegisterPassword}
-      handleRegisterStart={handleRegisterStart}
+      handleRobloxLink={handleRobloxLink}
       handleRegisterComplete={handleRegisterComplete}
-      requestCode={requestCode}
       handleLogout={handleLogout}
       resetAuthFlow={resetAuthFlow}
       openSettings={openSettings}
@@ -428,9 +439,8 @@ function MaintenanceOverlay({ message, countdownTo }) {
 function ProfilePanel({
   authUser, authTab, setAuthTab, authBusy, authError,
   loginForm, setLoginForm, handleLogin,
-  registerUsername, setRegisterUsername, registerStep, registerData,
-  registerPassword, setRegisterPassword, handleRegisterStart, handleRegisterComplete,
-  requestCode, handleLogout, resetAuthFlow, openSettings,
+  registerStep, registerData, registerPassword, accountReset, setRegisterPassword,
+  handleRobloxLink, handleRegisterComplete, handleLogout, resetAuthFlow, openSettings,
 }) {
   if (authUser) {
     return (
@@ -511,35 +521,29 @@ function ProfilePanel({
             <button className="btn btn-primary btn-block" disabled={authBusy}>{authBusy ? "Signing in..." : "Log in"}</button>
           </form>
         ) : registerStep === 1 ? (
-          <form onSubmit={handleRegisterStart}>
-            <p className="auth-hint">We'll look up this Roblox account and ask you to confirm ownership before you set a password.</p>
-            <div className="field-sm">
-              <label>Roblox username</label>
-              <input type="text" required value={registerUsername} onChange={(e) => setRegisterUsername(e.target.value)} />
-            </div>
-            <button className="btn btn-primary btn-block" disabled={authBusy}>{authBusy ? "Looking up..." : "Continue"}</button>
-          </form>
+          <div>
+            <p className="auth-hint">
+              {accountReset
+                ? "Link the original Roblox account to reset its Gateway password."
+                : "Link your Roblox account securely to prove it belongs to you, then choose a Gateway password."}
+            </p>
+            <button type="button" className="btn btn-primary btn-block" onClick={handleRobloxLink}>
+              {accountReset ? "Link original Roblox account" : "Link Roblox account"}
+            </button>
+          </div>
         ) : (
           <form onSubmit={handleRegisterComplete}>
             <p className="auth-hint">
-              Paste this code anywhere in your Roblox profile "About" / bio, save it on Roblox, then set your password below and submit.
+              Linked Roblox account: <strong>@{registerData?.username}</strong>.{" "}
+              {accountReset ? "Choose a new password for your Gateway account." : "Choose a Gateway password to finish creating your account."}
             </p>
-            <div className="code-box">{registerData?.code}</div>
-            <p className="auth-hint" style={{ marginTop: -4 }}>
-              If Roblox flags or strips this when you save your bio, try a different style below — no need to
-              start over.
-            </p>
-            <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 14 }}>
-              <button type="button" className="btn btn-ghost btn-sm" disabled={authBusy} onClick={() => requestCode("classic")}>Classic</button>
-              <button type="button" className="btn btn-ghost btn-sm" disabled={authBusy} onClick={() => requestCode("words")}>Word-style</button>
-              <button type="button" className="btn btn-ghost btn-sm" disabled={authBusy} onClick={() => requestCode("sentence")}>Sentence-style</button>
-              <button type="button" className="btn btn-ghost btn-sm" disabled={authBusy} onClick={() => requestCode("emoji")}>With emoji</button>
-            </div>
             <div className="field-sm">
-              <label>Choose a password (min. 8 characters)</label>
+              <label>{accountReset ? "Choose a new password (min. 8 characters)" : "Choose a password (min. 8 characters)"}</label>
               <input type="password" required minLength={8} value={registerPassword} onChange={(e) => setRegisterPassword(e.target.value)} />
             </div>
-            <button className="btn btn-primary btn-block" disabled={authBusy}>{authBusy ? "Verifying..." : "Verify bio & create account"}</button>
+            <button className="btn btn-primary btn-block" disabled={authBusy}>
+              {authBusy ? (accountReset ? "Resetting password..." : "Creating account...") : accountReset ? "Reset Gateway password" : "Create Gateway account"}
+            </button>
           </form>
         )}
       </div>

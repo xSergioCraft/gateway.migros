@@ -4,18 +4,14 @@ Next.js app: careers listing, multi-section application form, and a real login
 system tied to Roblox identity (username, ID, avatar, group role) with
 application status tracking.
 
-## How the login works
+## Account creation and login
 
-1. **Create account** — the person types their Roblox username. The server looks
-   it up via Roblox's public API and generates a one-time code like `MIGROS-7F3K2Q`.
-2. They paste that code anywhere in their Roblox profile bio ("About" section) and save it.
-3. They choose a password and submit. The server re-fetches their Roblox bio and
-   checks the code is really there — this proves they own the account, without
-   needing Roblox OAuth. If it matches, the password is hashed (bcrypt) and the
-   account is created.
-4. **Log in** — username + password, checked against the stored hash. A signed
+1. **Create account** — the person links their Roblox account through Roblox
+   OAuth, then chooses a Gateway password. The OAuth callback verifies their
+   Roblox identity before the Gateway account is created.
+2. **Log in** — Roblox username + Gateway password, checked against the stored hash. A signed
    session cookie (JWT, httpOnly) keeps them logged in for 30 days.
-5. Once logged in, the profile icon shows their live Roblox avatar, username, ID,
+3. Once logged in, the profile icon shows their live Roblox avatar, username, ID,
    and current group role (fetched fresh from Roblox each time), plus the status
    of any applications they've submitted (pending / accepted / rejected).
 
@@ -40,13 +36,20 @@ Open your group's page on Roblox, the URL looks like
 
 ## 3. Environment variables
 
-Copy `.env.example` to `.env.local` for local testing, and set the same four
-variables in **Vercel → Project Settings → Environment Variables**:
+Copy `.env.example` to `.env.local` for local testing, and set these variables
+in **Vercel → Project Settings → Environment Variables**:
 
 - `SUPABASE_URL`
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `JWT_SECRET` — any long random string (e.g. `openssl rand -hex 32`)
 - `ROBLOX_GROUP_ID`
+- `ROBLOX_OAUTH_CLIENT_ID`
+- `ROBLOX_OAUTH_CLIENT_SECRET`
+- `ROBLOX_OAUTH_REDIRECT_URI` — the registered callback URL, ending in
+  `/api/auth/roblox/callback` (for example, `https://your-domain.example/api/auth/roblox/callback`)
+
+Create a Roblox OAuth application and register the exact callback URL in its
+redirect URL settings. Account creation requests the `openid profile` scopes.
 
 ## 4. Deploy to Vercel
 
@@ -319,8 +322,7 @@ Advanced → enable Developer Mode**, then right-click their own profile picture
 *Trade-off to be aware of:* since this isn't verified, someone could type in
 someone else's Discord ID and that other person would get their DMs instead.
 Low-stakes for a schedule reminder bot, but worth knowing. A verified version
-of this (similar to the Roblox bio-code check) is possible later if it becomes
-an issue.
+of this could use Discord OAuth if it becomes an issue.
 
 ### 11.2 Setting up the BotGhost side
 
@@ -460,9 +462,10 @@ search by username, click **Reset verification**.
 This clears just their password and verified status - it's the same fix that
 used to require running SQL by hand in Supabase (`update users set verified =
 false, password_hash = null where ...`). Everything else on the account
-(applications, LOA history, session sign-ups, linked Discord ID) stays
-exactly as it was. The person then goes through "Create account" again -
-same Roblox bio-code step - to set a new password on their existing account.
+(applications, LOA history, session sign-ups, linked Discord ID, and Roblox
+linkage) stays exactly as it was. After the reset, share the one-time link
+shown in the Accounts tab with the account owner. It expires after 24 hours and
+only allows a password reset after OAuth confirms the same Roblox account.
 
 ## 16. Per-form permissions for Applications
 

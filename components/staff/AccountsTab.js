@@ -7,6 +7,7 @@ export function AccountsTab() {
   const [search, setSearch] = useState("");
   const [busyId, setBusyId] = useState(null);
   const [loadError, setLoadError] = useState("");
+  const [resetLink, setResetLink] = useState("");
 
   useEffect(() => { load(); }, []);
 
@@ -23,8 +24,9 @@ export function AccountsTab() {
   }
 
   async function resetVerification(id, username) {
-    if (!confirm(`Reset verification for @${username}? They'll need to redo the Roblox bio code and set a new password. Everything else (applications, LOA history, sessions, linked Discord) stays exactly as-is.`)) return;
+    if (!confirm(`Reset the Gateway password for @${username}? They'll need a one-time reset link and must verify the same Roblox account. Everything else (applications, LOA history, sessions, linked Discord) stays exactly as-is.`)) return;
     setBusyId(id);
+    setResetLink("");
     try {
       const res = await fetch(`/api/staff/accounts/${id}/reset-verification`, { method: "POST" });
       const data = await res.json();
@@ -32,6 +34,7 @@ export function AccountsTab() {
         alert("Couldn't reset: " + (data.error || "unknown error"));
         return;
       }
+      setResetLink(data.resetUrl || "");
       await load();
     } finally {
       setBusyId(null);
@@ -45,11 +48,23 @@ export function AccountsTab() {
   return (
     <div>
       <p className="auth-hint">
-        For people who lost access to their account (forgot their password, or the code never made it into their
-        Roblox bio correctly). Resetting only clears their password and verification status - applications, LOA
-        history, session sign-ups, and their linked Discord ID are untouched. They'll see "Create account" again
-        and go through the bio-code step once more to set a new password.
+        For people who lost access to their account or forgot their password. Resetting only clears their password
+        and verification status - applications, LOA
+        history, session sign-ups, and their linked Discord ID are untouched. Give them the one-time link below;
+        they must authenticate the same Roblox account to choose a new password.
       </p>
+      {resetLink && (
+        <div className="field-sm" style={{ maxWidth: 620, marginBottom: 16 }}>
+          <label>One-time account reset link (expires in 24 hours)</label>
+          <input
+            type="url"
+            readOnly
+            value={resetLink}
+            onClick={(event) => event.currentTarget.select()}
+            aria-label="One-time account reset link"
+          />
+        </div>
+      )}
       {loadError && <div className="auth-error">{loadError}</div>}
       <div className="field-sm" style={{ maxWidth: 320, marginBottom: 16 }}>
         <input placeholder="Search by username..." value={search} onChange={(e) => setSearch(e.target.value)} />
