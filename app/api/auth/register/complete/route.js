@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { supabase } from "@/lib/supabase";
-import { getUserProfile } from "@/lib/roblox";
+import { getUserProfile, normalizeVerificationText } from "@/lib/roblox";
 import { signSession, SESSION_COOKIE } from "@/lib/jwt";
 
 export async function POST(req) {
@@ -44,12 +44,12 @@ export async function POST(req) {
   }
 
   const bio = typeof profile.description === "string" ? profile.description : "";
-  const normalizedBio = bio.toLocaleLowerCase();
-  const normalizedCode = user.verification_code.toLocaleLowerCase();
+  const normalizedBio = normalizeVerificationText(bio);
+  const normalizedCode = normalizeVerificationText(user.verification_code);
   if (!bio.trim()) {
     return NextResponse.json(
-      { error: "Your Roblox bio is empty or private. Make it public, add the sentence, save it, and try again." },
-      { status: 400 }
+      { error: "Roblox's profile API isn't returning bio text yet. Check that your bio is public and saved, wait a minute, then retry. If the sentence was filtered into hashtags, generate a new one." },
+      { status: 503 }
     );
   }
   if (!normalizedBio.includes(normalizedCode)) {
