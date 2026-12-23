@@ -45,16 +45,10 @@ export async function POST(req) {
   const robloxId = String(robloxUser.id);
   const { data: existing, error: lookupError } = await supabase
     .from("users")
-    .select("id")
+    .select("id, verified")
     .eq("roblox_id", robloxId)
     .maybeSingle();
   if (lookupError) return NextResponse.json({ error: lookupError.message }, { status: 500 });
-  if (existing) {
-    return NextResponse.json(
-      { error: "A Gateway account or pending verification already exists for this Roblox account." },
-      { status: 409 }
-    );
-  }
 
   const temporaryPassword = randomBytes(18).toString("base64url");
   const passwordHash = await bcrypt.hash(temporaryPassword, 10);
@@ -67,15 +61,28 @@ export async function POST(req) {
     verification_code: null,
     code_created_at: null,
   };
-  const result = await supabase.from("users").insert(account).select("id").single();
+  const result = existing
+    ? await supabase
+        .from("users")
+        .update(account)
+        .eq("id", existing.id)
+        .select("id")
+        .maybeSingle()
+    : await supabase.from("users").insert(account).select("id").single();
   if (result.error) {
     if (result.error.code === "23505") {
       return NextResponse.json(
-        { error: "A Gateway account or pending verification already exists for this Roblox account." },
+        { error: "This Roblox account already has a Gateway account." },
         { status: 409 }
       );
     }
     return NextResponse.json({ error: result.error.message }, { status: 500 });
+  }
+  if (!result.data) {
+    return NextResponse.json(
+      { error: "This Roblox account was already verified or changed while the request was being processed." },
+      { status: 409 }
+    );
   }
 
   await logAudit(supabase, {
