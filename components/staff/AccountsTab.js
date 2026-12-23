@@ -2,12 +2,13 @@
 
 import { useEffect, useState } from "react";
 
-export function AccountsTab() {
+export function AccountsTab({ canReset, canDelete }) {
   const [accounts, setAccounts] = useState(null);
   const [search, setSearch] = useState("");
   const [busyId, setBusyId] = useState(null);
   const [loadError, setLoadError] = useState("");
   const [newUsername, setNewUsername] = useState("");
+  const [pendingUsername, setPendingUsername] = useState("");
   const [creatingAccount, setCreatingAccount] = useState(false);
   const [createdAccount, setCreatedAccount] = useState(null);
   const [createError, setCreateError] = useState("");
@@ -42,8 +43,34 @@ export function AccountsTab() {
     }
   }
 
+  async function deleteAccount(id, username) {
+    if (!confirm(`Permanently delete @${username}'s Gateway account? Their applications, LOA requests, and session sign-ups will also be deleted. This cannot be undone.`)) return;
+    setBusyId(id);
+    try {
+      const res = await fetch(`/api/staff/accounts/${id}`, { method: "DELETE" });
+      const data = await res.json();
+      if (!res.ok) {
+        alert("Couldn't delete account: " + (data.error || "unknown error"));
+        return;
+      }
+      await load();
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function createAccount(event) {
     event.preventDefault();
+    const username = newUsername.trim();
+    if (!username) {
+      setCreateError("Enter a Roblox username.");
+      return;
+    }
+    setCreateError("");
+    setPendingUsername(username);
+  }
+
+  async function confirmCreateAccount() {
     setCreatingAccount(true);
     setCreateError("");
     setCreatedAccount(null);
@@ -51,7 +78,7 @@ export function AccountsTab() {
       const res = await fetch("/api/staff/accounts", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username: newUsername }),
+        body: JSON.stringify({ username: pendingUsername, confirmedTemporaryPassword: true }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -59,6 +86,7 @@ export function AccountsTab() {
         return;
       }
       setNewUsername("");
+      setPendingUsername("");
       setCreatedAccount(data);
       await load();
     } catch {
@@ -74,13 +102,13 @@ export function AccountsTab() {
 
   return (
     <div>
-      <p className="auth-hint">
+      {canReset && <p className="auth-hint">
         For people who lost access to their account or forgot their password. Resetting only clears their password
         and verification status - applications, LOA
         history, session sign-ups, and their linked Discord ID are untouched. They'll create a new random
         bio-code check for the same Roblox account and choose a new password.
-      </p>
-      <div className="app-list" style={{ marginBottom: 20 }}>
+      </p>}
+      {canReset && <div className="app-list" style={{ marginBottom: 20 }}>
         <h4>Create an account</h4>
         <p className="auth-hint">
           Create a Gateway account for a Roblox username. Share the temporary password securely; the user must replace it after logging in.
@@ -92,13 +120,30 @@ export function AccountsTab() {
               required
               value={newUsername}
               onChange={(event) => setNewUsername(event.target.value)}
-              disabled={creatingAccount}
+              disabled={creatingAccount || !!pendingUsername}
             />
           </div>
-          <button className="btn btn-primary btn-sm" disabled={creatingAccount}>
-            {creatingAccount ? "Creating..." : "Create account"}
+          <button className="btn btn-primary btn-sm" disabled={creatingAccount || !!pendingUsername}>
+            Continue to player confirmation
           </button>
         </form>
+        {pendingUsername && (
+          <div className="posting-form" role="group" aria-labelledby="temporary-password-consent-title" style={{ marginTop: 16, maxWidth: 560 }}>
+            <h4 id="temporary-password-consent-title">Player confirmation required</h4>
+            <p className="auth-hint">
+              For the player: confirm that you want a Gateway account created for <strong>@{pendingUsername}</strong>.
+              Staff will give you a temporary password, and you must choose a new password the first time you log in.
+            </p>
+            <div className="staff-actions">
+              <button type="button" className="btn btn-ghost btn-sm" disabled={creatingAccount} onClick={() => setPendingUsername("")}>
+                No, go back
+              </button>
+              <button type="button" className="btn btn-primary btn-sm" disabled={creatingAccount} onClick={confirmCreateAccount}>
+                {creatingAccount ? "Creating..." : "Yes, create my account"}
+              </button>
+            </div>
+          </div>
+        )}
         {createError && <div className="auth-error" style={{ marginTop: 12 }}>{createError}</div>}
         {createdAccount && (
           <div className="auth-hint" style={{ marginTop: 12 }}>
@@ -115,7 +160,7 @@ export function AccountsTab() {
             </div>
           </div>
         )}
-      </div>
+      </div>}
       {loadError && <div className="auth-error">{loadError}</div>}
       <div className="field-sm" style={{ maxWidth: 320, marginBottom: 16 }}>
         <input placeholder="Search by username..." value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -126,7 +171,7 @@ export function AccountsTab() {
           <thead>
             <tr>
               <th>Username</th><th>Roblox ID</th><th>Status</th>
-              <th></th>
+              <th>Actions</th>
             </tr>
           </thead>
           <tbody>
@@ -141,9 +186,14 @@ export function AccountsTab() {
                   {a.force_password_change && <span className="tag" style={{ marginLeft: 6 }}>password change required</span>}
                 </td>
                 <td>
-                  <button className="btn btn-ghost btn-sm" disabled={busyId === a.id} onClick={() => resetVerification(a.id, a.roblox_username)}>
-                    Reset verification
-                  </button>
+                  <div className="staff-actions">
+                    {canReset && <button className="btn btn-ghost btn-sm" disabled={busyId === a.id} onClick={() => resetVerification(a.id, a.roblox_username)}>
+                      Reset verification
+                    </button>}
+                    {canDelete && <button className="btn btn-danger btn-sm" disabled={busyId === a.id} onClick={() => deleteAccount(a.id, a.roblox_username)}>
+                      Delete account
+                    </button>}
+                  </div>
                 </td>
               </tr>
             ))}
