@@ -7,8 +7,8 @@ application status tracking.
 ## Account creation and login
 
 1. **Create account** — the person enters their Roblox username. Gateway shows
-   six random common words with decorative emoji. They add the words to their
-   Roblox bio, save it, and make the bio public. Gateway checks the bio before
+   six random common words. They add the words to their Roblox bio, save it,
+   and make the bio public. Gateway checks the bio before
    creating the account. Roblox controls its own content filtering, so no text
    is guaranteed to remain visible.
 2. **Log in** — Roblox username + Gateway password, checked against the stored hash. A signed

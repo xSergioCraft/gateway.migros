@@ -622,9 +622,9 @@ function ProfilePanel({
         ) : (
           <form onSubmit={handleRegisterComplete}>
             <p className="auth-hint">
-              Add these words to the bio on <strong>@{registerData?.username}</strong>, save it, and make sure your bio is public. The emojis are decorative; the words are what we check.
+              Add these words to the bio on <strong>@{registerData?.username}</strong>, save it, and make sure your bio is public.
             </p>
-            <div className="code-box">✨ {registerData?.code} ✨</div>
+            <div className="code-box">{registerData?.code}</div>
             <button
               type="button"
               className="btn btn-ghost btn-sm"
