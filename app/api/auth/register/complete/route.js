@@ -32,7 +32,7 @@ export async function POST(req) {
   const codeCreatedAt = Date.parse(user.code_created_at || "");
   const codeAge = Date.now() - codeCreatedAt;
   if (!Number.isFinite(codeCreatedAt) || codeAge < 0 || codeAge > 20 * 60 * 1000) {
-    return NextResponse.json({ error: "The sentence expired. Generate a new one and try again." }, { status: 400 });
+    return NextResponse.json({ error: "The code expired. Generate a new one and try again." }, { status: 400 });
   }
 
   const profile = await getUserProfile(body.robloxId);
@@ -48,7 +48,7 @@ export async function POST(req) {
   const normalizedCode = normalizeVerificationText(user.verification_code);
   if (!bio.trim()) {
     return NextResponse.json(
-      { error: "Roblox's profile API isn't returning bio text yet. Check that your bio is public and saved, wait a minute, then retry. If the sentence was filtered into hashtags, generate a new one." },
+      { error: "Roblox's profile API isn't returning bio text yet. Check that your bio is public and saved, wait a minute, then retry. If the code was filtered into hashtags, generate a new one." },
       { status: 503 }
     );
   }
@@ -58,12 +58,12 @@ export async function POST(req) {
     const isFiltered = hashCount >= 8 && hashCount / visibleCharacters >= 0.3;
     if (isFiltered) {
       return NextResponse.json(
-        { error: "Roblox appears to have filtered the sentence. Generate a new sentence, replace the old one in your bio, save it, and try again." },
+        { error: "Roblox appears to have filtered the code. Generate a new code, replace the old one in your bio, save it, and try again." },
         { status: 400 }
       );
     }
     return NextResponse.json(
-      { error: "We couldn't find the sentence in your bio. Save your bio on Roblox, wait a moment, and try again." },
+      { error: "We couldn't find the code in your bio. Save your bio on Roblox, wait a moment, and try again." },
       { status: 400 }
     );
   }
@@ -90,7 +90,7 @@ export async function POST(req) {
     return NextResponse.json({ error: result.error.message }, { status: 500 });
   }
   if (!result.data) {
-    return NextResponse.json({ error: "The verification changed. Start again to get a fresh sentence." }, { status: 409 });
+    return NextResponse.json({ error: "The verification changed. Start again to get a fresh code." }, { status: 409 });
   }
 
   const token = signSession({ userId: result.data.id, robloxId: values.roblox_id });

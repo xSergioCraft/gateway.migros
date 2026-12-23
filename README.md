@@ -7,11 +7,10 @@ application status tracking.
 ## Account creation and login
 
 1. **Create account** — the person enters their Roblox username. Gateway shows
-   a sentence that clearly says it is for Gateway verification and includes six
-   random words. They add it to their Roblox bio, save it, and make the bio
-   public. Gateway checks the bio before creating the account. Roblox controls
-   its own content filtering, so the sentence is not guaranteed to remain
-   visible.
+   six random common words with decorative emoji. They add the words to their
+   Roblox bio, save it, and make the bio public. Gateway checks the bio before
+   creating the account. Roblox controls its own content filtering, so no text
+   is guaranteed to remain visible.
 2. **Log in** — Roblox username + Gateway password, checked against the stored hash. A signed
    session cookie (JWT, httpOnly) keeps them logged in for 30 days.
 3. Once logged in, the profile icon shows their live Roblox avatar, username, ID,
@@ -463,7 +462,7 @@ used to require running SQL by hand in Supabase (`update users set verified =
 false, password_hash = null where ...`). Everything else on the account
 (applications, LOA history, session sign-ups, linked Discord ID, and Roblox
 linkage) stays exactly as it was. The person uses "Create account" again,
-proves control of the same Roblox profile with a new plain-sentence bio check,
+proves control of the same Roblox profile with a new random bio-code check,
 and sets a new password.
 
 Staff with the Accounts permission can also create an account for a Roblox
