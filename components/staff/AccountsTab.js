@@ -77,8 +77,8 @@ export function AccountsTab() {
       <p className="auth-hint">
         For people who lost access to their account or forgot their password. Resetting only clears their password
         and verification status - applications, LOA
-        history, session sign-ups, and their linked Discord ID are untouched. They'll create a new plain-sentence
-        bio check for the same Roblox account and choose a new password.
+        history, session sign-ups, and their linked Discord ID are untouched. They'll create a new random
+        bio-code check for the same Roblox account and choose a new password.
       </p>
       <div className="app-list" style={{ marginBottom: 20 }}>
         <h4>Create an account</h4>
