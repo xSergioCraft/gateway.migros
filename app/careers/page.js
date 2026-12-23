@@ -10,7 +10,7 @@ function sentenceCount(txt) {
 
 function Landing({ postings, onApply }) {
   return (
-    <>
+    <div className="mh-subpage careers-subpage">
       <div className="hero">
         <div className="eyebrow"><span className="dot"></span>NOW HIRING</div>
         <h1>Want to join the Staff Team?</h1>
@@ -24,7 +24,7 @@ function Landing({ postings, onApply }) {
           <JobCard key={job.slug} job={job} onApply={onApply} />
         ))}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -68,7 +68,7 @@ function Apply({ posting, blacklisted, section, setSection, answers, setAnswers,
   const pageImages = posting.page_images || {};
 
   return (
-    <div className="apply-wrap">
+    <div className="mh-subpage careers-subpage apply-wrap">
       <div>
         <button className="back-link" onClick={onBack}>&larr; Back to careers</button>
         <h1 className="role-title">{posting.title}</h1>

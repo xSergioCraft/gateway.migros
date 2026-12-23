@@ -34,7 +34,7 @@ export function StaffPanel({ staff, onPostingsChanged }) {
   const [tab, setTab] = useState(visibleTabs[0]?.key || "applications");
 
   return (
-    <div className="staff-wrap">
+    <div className="staff-wrap mh-subpage staff-subpage">
       <Link href="/" className="back-link">&larr; Back to home</Link>
       <div className="staff-head">
         <h1 className="role-title">Staff panel</h1>
@@ -59,7 +59,9 @@ export function StaffPanel({ staff, onPostingsChanged }) {
           {tab === "whitelist" && has("whitelist.manage") && <WhitelistTab />}
           {tab === "loadingscreen" && (has("loadingscreen.manage") || has("loadingscreen.notes")) && <LoadingScreenTab />}
           {tab === "maintenance" && has("maintenance.manage") && <MaintenanceTab />}
-          {tab === "accounts" && has("accounts.reset_verification") && <AccountsTab />}
+          {tab === "accounts" && has("accounts.reset_verification") && (
+            <AccountsTab canReset={has("accounts.reset_verification")} canDelete={has("accounts.reset_verification")} />
+          )}
           {tab === "logs" && has("logs.view") && <LogsTab />}
         </>
       )}

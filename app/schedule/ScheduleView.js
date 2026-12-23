@@ -11,7 +11,7 @@ export function SessionsBoard({ sessions, authUser, onToggleRsvp, openProfile })
   const past = settings.hidePastSessions ? [] : sessions.filter((s) => s.status === "completed");
 
   return (
-    <div className="staff-wrap">
+    <div className="staff-wrap mh-subpage schedule-subpage">
       <Link href="/" className="back-link">&larr; Back to home</Link>
       <div className="staff-head">
         <h1 className="role-title">Schedule Board</h1>

@@ -8,7 +8,7 @@ import { useSite } from "@/components/SiteShell";
 export function AccessGate({ reason, area = "this page" }) {
   const { openProfile } = useSite();
   return (
-    <div className="staff-wrap">
+    <div className="staff-wrap mh-subpage access-subpage">
       <Link href="/" className="back-link">&larr; Back to home</Link>
       <h1 className="role-title">{reason === "anonymous" ? "Sign in required" : "No access"}</h1>
       {reason === "anonymous" ? (

@@ -37,7 +37,7 @@ export function LoaPage({ staff }) {
   }
 
   return (
-    <div className="staff-wrap">
+    <div className="staff-wrap mh-subpage loa-subpage">
       <Link href="/" className="back-link">&larr; Back to home</Link>
       <h1 className="role-title">Leave of Absence</h1>
       <p className="auth-hint" style={{ marginBottom: 20 }}>{LOA_INTRO}</p>

@@ -326,38 +326,16 @@ export function SiteProvider({ children, overlay = null }) {
 
   return (
     <SiteContext.Provider value={value}>
-      {isHome ? (
-        <HomeTopbar
+      <HomeTopbar
           authUser={authUser}
           authLoading={authLoading}
           staff={staff}
           hasAnyLoaPermission={hasAnyLoaPermission}
+          pathname={pathname}
           onToggleProfile={() => setProfileOpen((v) => !v)}
           onSignIn={openProfile}
           profilePanel={profilePanel}
         />
-      ) : (
-      <div className="topbar">
-        <Link href="/" className="brand" style={{ textDecoration: "none", color: "inherit" }}>
-          <div className="brand-mark">M</div>
-          <div>
-            <div className="brand-name">Migros Corporation</div>
-            <div className="brand-sub">Gateway</div>
-          </div>
-        </Link>
-        <div className="topbar-right">
-          <Link href="/careers" className={navClass("/careers")}>Careers</Link>
-          <Link href="/schedule" className={navClass("/schedule")}>Schedule</Link>
-          {hasAnyLoaPermission && <Link href="/loa" className={navClass("/loa")}>LOA</Link>}
-          {staff && <Link href="/staff" className={navClass("/staff")}>Staff panel</Link>}
-          <span>{authLoading ? "..." : authUser ? "@" + authUser.username : "Not signed in"}</span>
-          <button className="profile-btn" onClick={() => setProfileOpen((v) => !v)}>
-            {authUser?.avatarUrl ? <img src={authUser.avatarUrl} alt="" /> : <span>👤</span>}
-          </button>
-          {profilePanel}
-        </div>
-      </div>
-      )}
 
       {settingsOpen && authUser && (
         <SettingsModal
@@ -376,9 +354,13 @@ export function SiteProvider({ children, overlay = null }) {
       )}
 
       {!isHome && (
-        <footer>
-          Migros Corporation is a Roblox Shopping Community and is not affiliated with, endorsed by, or connected to Migros Corporation SA or any real retail company.
-        </footer>
+        <div className="mh-footer" role="contentinfo">
+          <div className="mh-legal">
+            <div className="mh-wrap">
+              Migros Corporation is a Roblox Shopping Community and is not affiliated with, endorsed by, or connected to Migros Corporation SA or any real retail company.
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Full-screen overlays that must survive the maintenance swap above (the loading screen). */}
@@ -388,16 +370,16 @@ export function SiteProvider({ children, overlay = null }) {
 }
 
 // Orange header used only on the home page. Same account panel and permissions as the gateway top bar.
-function HomeTopbar({ authUser, authLoading, staff, hasAnyLoaPermission, onToggleProfile, onSignIn, profilePanel }) {
+function HomeTopbar({ authUser, authLoading, staff, hasAnyLoaPermission, pathname, onToggleProfile, onSignIn, profilePanel }) {
   const [menuOpen, setMenuOpen] = useState(false);
 
   const links = [
-    { href: "/", label: "Home", current: true },
-    { href: "/schedule", label: "Sessions" },
+    { href: "/", label: "Home", current: pathname === "/" },
+    { href: "/schedule", label: "Sessions", current: pathname === "/schedule" },
     { href: "/#departments", label: "Departments" },
-    { href: "/careers", label: "Careers" },
-    ...(hasAnyLoaPermission ? [{ href: "/loa", label: "LOA" }] : []),
-    ...(staff ? [{ href: "/staff", label: "Staff panel" }] : []),
+    { href: "/careers", label: "Careers", current: pathname === "/careers" },
+    ...(hasAnyLoaPermission ? [{ href: "/loa", label: "LOA", current: pathname === "/loa" }] : []),
+    ...(staff ? [{ href: "/staff", label: "Staff panel", current: pathname === "/staff" }] : []),
   ];
 
   return (

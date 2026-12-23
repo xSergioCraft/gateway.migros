@@ -33,6 +33,12 @@ export async function POST(req) {
   const body = await req.json().catch(() => null);
   const username = typeof body?.username === "string" ? body.username.trim() : "";
   if (!username) return NextResponse.json({ error: "Enter a Roblox username." }, { status: 400 });
+  if (body?.confirmedTemporaryPassword !== true) {
+    return NextResponse.json(
+      { error: "The player must confirm they want an account with a temporary password." },
+      { status: 400 }
+    );
+  }
 
   const robloxUser = await lookupUserByUsername(username);
   if (!robloxUser) {
