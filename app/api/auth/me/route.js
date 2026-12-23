@@ -1,13 +1,47 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
-import { verifySession, SESSION_COOKIE } from "@/lib/jwt";
+import {
+  PASSWORD_CHANGE_COOKIE,
+  SESSION_COOKIE,
+  verifyPasswordChangeSession,
+  verifySession,
+} from "@/lib/jwt";
 import { getAvatarUrl, getGroupRole } from "@/lib/roblox";
 import { normalizeSettings } from "@/lib/userSettings";
 
 export async function GET(req) {
   const token = req.cookies.get(SESSION_COOKIE)?.value;
   const session = token && verifySession(token);
-  if (!session) return NextResponse.json({ user: null });
+  if (!session) {
+    const passwordChangeToken = req.cookies.get(PASSWORD_CHANGE_COOKIE)?.value;
+    const passwordChangeSession = passwordChangeToken && verifyPasswordChangeSession(passwordChangeToken);
+    if (!passwordChangeSession) return NextResponse.json({ user: null });
+
+    const { data: user, error } = await supabase
+      .from("users")
+      .select("roblox_username, verified, force_password_change")
+      .eq("id", passwordChangeSession.userId)
+      .eq("roblox_id", passwordChangeSession.robloxId)
+      .maybeSingle();
+    if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+    if (user?.verified && user.force_password_change) {
+      return NextResponse.json({
+        user: null,
+        passwordChangeRequired: true,
+        username: user.roblox_username,
+      });
+    }
+
+    const res = NextResponse.json({ user: null });
+    res.cookies.set(PASSWORD_CHANGE_COOKIE, "", {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/api/auth",
+      maxAge: 0,
+    });
+    return res;
+  }
 
   const { data: user } = await supabase
     .from("users")

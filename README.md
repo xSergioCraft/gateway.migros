@@ -6,9 +6,12 @@ application status tracking.
 
 ## Account creation and login
 
-1. **Create account** — the person links their Roblox account through Roblox
-   OAuth, then chooses a Gateway password. The OAuth callback verifies their
-   Roblox identity before the Gateway account is created.
+1. **Create account** — the person enters their Roblox username. Gateway shows
+   a sentence that clearly says it is for Gateway verification and includes six
+   random words. They add it to their Roblox bio, save it, and make the bio
+   public. Gateway checks the bio before creating the account. Roblox controls
+   its own content filtering, so the sentence is not guaranteed to remain
+   visible.
 2. **Log in** — Roblox username + Gateway password, checked against the stored hash. A signed
    session cookie (JWT, httpOnly) keeps them logged in for 30 days.
 3. Once logged in, the profile icon shows their live Roblox avatar, username, ID,
@@ -23,6 +26,9 @@ only ever used inside server-side API routes — never sent to the browser.
 1. Go to [supabase.com](https://supabase.com) → New project (free tier).
 2. Once it's created, open **SQL Editor** → paste the contents of `schema.sql`
    from this project → **Run**.
+   If this is an existing project, also run `schema_force_password_change.sql`
+   once to add support for temporary staff-created passwords. New projects
+   already get this column from `schema.sql`.
 3. Go to **Project Settings → API** and copy:
    - `Project URL` → this is `SUPABASE_URL`
    - `service_role` secret key → this is `SUPABASE_SERVICE_ROLE_KEY`
@@ -43,13 +49,6 @@ in **Vercel → Project Settings → Environment Variables**:
 - `SUPABASE_SERVICE_ROLE_KEY`
 - `JWT_SECRET` — any long random string (e.g. `openssl rand -hex 32`)
 - `ROBLOX_GROUP_ID`
-- `ROBLOX_OAUTH_CLIENT_ID`
-- `ROBLOX_OAUTH_CLIENT_SECRET`
-- `ROBLOX_OAUTH_REDIRECT_URI` — the registered callback URL, ending in
-  `/api/auth/roblox/callback` (for example, `https://your-domain.example/api/auth/roblox/callback`)
-
-Create a Roblox OAuth application and register the exact callback URL in its
-redirect URL settings. Account creation requests the `openid profile` scopes.
 
 ## 4. Deploy to Vercel
 
@@ -463,9 +462,16 @@ This clears just their password and verified status - it's the same fix that
 used to require running SQL by hand in Supabase (`update users set verified =
 false, password_hash = null where ...`). Everything else on the account
 (applications, LOA history, session sign-ups, linked Discord ID, and Roblox
-linkage) stays exactly as it was. After the reset, share the one-time link
-shown in the Accounts tab with the account owner. It expires after 24 hours and
-only allows a password reset after OAuth confirms the same Roblox account.
+linkage) stays exactly as it was. The person uses "Create account" again,
+proves control of the same Roblox profile with a new plain-sentence bio check,
+and sets a new password.
+
+Staff with the Accounts permission can also create an account for a Roblox
+username from this tab. The temporary password is shown once and must be
+shared securely. Logging in with it only permits the user to choose a different
+password; other account features stay unavailable until that change succeeds.
+Staff with the existing **"Reset a user's account verification"** permission
+can create accounts and reset passwords from the Accounts tab.
 
 ## 16. Per-form permissions for Applications
 

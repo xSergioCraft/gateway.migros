@@ -7,6 +7,7 @@ create table if not exists users (
   roblox_id text unique not null,
   roblox_username text not null,
   password_hash text,
+  force_password_change boolean not null default false,
   verified boolean not null default false,
   verification_code text,
   code_created_at timestamptz,
