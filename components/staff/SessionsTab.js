@@ -5,6 +5,7 @@ import { HostRow, TYPE_COLOR, TYPE_LABEL } from "@/components/shared";
 import { defaultSessionDuration, hasCustomSessionDuration } from "@/lib/sessionRules";
 
 const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const HOUR_OPTIONS = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, "0"));
 
 function startOfWeek(d) {
   const date = new Date(d);
@@ -260,10 +261,18 @@ export function SessionsTab({ permissions, myUsername }) {
     </div>
   );
 }
-function toLocalInput(iso) {
+function toLocalDateTimeParts(iso) {
   const d = new Date(iso);
   const pad = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return {
+    date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`,
+    hour: pad(d.getHours()),
+    minute: "00",
+  };
+}
+
+function toIsoDateTime(date, hour, minute) {
+  return new Date(`${date}T${hour}:${minute}`).toISOString();
 }
 
 function EditSessionForm({ session, permissions, onSave, onCancel }) {
@@ -271,6 +280,7 @@ function EditSessionForm({ session, permissions, onSave, onCancel }) {
   const allowedTypes = SESSION_TYPES.filter(
     (t) => canEditAll || t.value === session.type || permissions?.has(t.permKey) || permissions?.has("sessions.host.all")
   );
+  const startsAt = toLocalDateTimeParts(session.startsAt);
 
   const [form, setForm] = useState({
     type: session.type,
@@ -278,7 +288,9 @@ function EditSessionForm({ session, permissions, onSave, onCancel }) {
     description: session.description || "",
     hostUsername: session.hostUsername,
     coHostsText: (session.coHosts || []).join(", "),
-    startsAt: toLocalInput(session.startsAt),
+    startsAtDate: startsAt.date,
+    startsAtHour: startsAt.hour,
+    startsAtMinute: startsAt.minute,
     durationMinutes: hasCustomSessionDuration(session.type)
       ? session.durationMinutes
       : defaultSessionDuration(session.type),
@@ -295,7 +307,7 @@ function EditSessionForm({ session, permissions, onSave, onCancel }) {
       description: form.description,
       hostUsername: form.hostUsername,
       coHosts: form.coHostsText.split(",").map((c) => c.trim()).filter(Boolean),
-      startsAt: new Date(form.startsAt).toISOString(),
+      startsAt: toIsoDateTime(form.startsAtDate, form.startsAtHour, form.startsAtMinute),
       durationMinutes: hasCustomSessionDuration(form.type)
         ? Number(form.durationMinutes)
         : defaultSessionDuration(form.type),
@@ -320,7 +332,9 @@ function EditSessionForm({ session, permissions, onSave, onCancel }) {
         </div>
         <div className="field-sm"><label>Host (username)</label><input value={form.hostUsername} onChange={(e) => setForm({ ...form, hostUsername: e.target.value })} required /></div>
         <div className="field-sm"><label>Co-hosts (comma-separated)</label><input value={form.coHostsText} onChange={(e) => setForm({ ...form, coHostsText: e.target.value })} /></div>
-        <div className="field-sm"><label>Date & time (on the hour)</label><input type="datetime-local" step="3600" value={form.startsAt} onChange={(e) => setForm({ ...form, startsAt: e.target.value })} required /></div>
+        <div className="field-sm"><label>Date</label><input type="date" value={form.startsAtDate} onChange={(e) => setForm({ ...form, startsAtDate: e.target.value })} required /></div>
+        <div className="field-sm"><label>Hour</label><select value={form.startsAtHour} onChange={(e) => setForm({ ...form, startsAtHour: e.target.value })}>{HOUR_OPTIONS.map((hour) => <option key={hour} value={hour}>{hour}</option>)}</select></div>
+        <div className="field-sm"><label>Minutes</label><select value={form.startsAtMinute} onChange={(e) => setForm({ ...form, startsAtMinute: e.target.value })}><option value="00">00</option></select></div>
         {hasCustomSessionDuration(form.type) ? (
           <div className="field-sm"><label>Duration (minutes)</label><input type="number" min="1" step="1" value={form.durationMinutes} onChange={(e) => setForm({ ...form, durationMinutes: e.target.value })} required /></div>
         ) : (
@@ -359,7 +373,9 @@ function NewSessionForm({ onCreate, permissions }) {
     description: "",
     hostUsername: "",
     coHostsText: "",
-    startsAt: "",
+    startsAtDate: "",
+    startsAtHour: "00",
+    startsAtMinute: "00",
     durationMinutes: defaultSessionDuration(allowedTypes[0]?.value || "training"),
     capacity: "",
   });
@@ -373,7 +389,7 @@ function NewSessionForm({ onCreate, permissions }) {
       description: form.description,
       hostUsername: form.hostUsername,
       coHosts,
-      startsAt: new Date(form.startsAt).toISOString(),
+      startsAt: toIsoDateTime(form.startsAtDate, form.startsAtHour, form.startsAtMinute),
       durationMinutes: hasCustomSessionDuration(form.type)
         ? Number(form.durationMinutes)
         : defaultSessionDuration(form.type),
@@ -401,7 +417,9 @@ function NewSessionForm({ onCreate, permissions }) {
         </div>
         <div className="field-sm"><label>Host (username)</label><input value={form.hostUsername} onChange={(e) => setForm({ ...form, hostUsername: e.target.value })} required /></div>
         <div className="field-sm"><label>Co-hosts (comma-separated)</label><input value={form.coHostsText} onChange={(e) => setForm({ ...form, coHostsText: e.target.value })} /></div>
-        <div className="field-sm"><label>Date & time (on the hour)</label><input type="datetime-local" step="3600" value={form.startsAt} onChange={(e) => setForm({ ...form, startsAt: e.target.value })} required /></div>
+        <div className="field-sm"><label>Date</label><input type="date" value={form.startsAtDate} onChange={(e) => setForm({ ...form, startsAtDate: e.target.value })} required /></div>
+        <div className="field-sm"><label>Hour</label><select value={form.startsAtHour} onChange={(e) => setForm({ ...form, startsAtHour: e.target.value })}>{HOUR_OPTIONS.map((hour) => <option key={hour} value={hour}>{hour}</option>)}</select></div>
+        <div className="field-sm"><label>Minutes</label><select value={form.startsAtMinute} onChange={(e) => setForm({ ...form, startsAtMinute: e.target.value })}><option value="00">00</option></select></div>
         {hasCustomSessionDuration(form.type) ? (
           <div className="field-sm"><label>Duration (minutes)</label><input type="number" min="1" step="1" value={form.durationMinutes} onChange={(e) => setForm({ ...form, durationMinutes: e.target.value })} required /></div>
         ) : (
