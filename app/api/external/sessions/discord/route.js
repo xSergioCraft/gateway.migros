@@ -54,7 +54,7 @@ export async function GET() {
       startsAt: toDiscordTimestamp(shaped.startsAt, "F"),
       startsAtRelative: toDiscordTimestamp(shaped.startsAt, "R"),
       durationMinutes: shaped.durationMinutes,
-      capacityText: shaped.capacity != null ? `${shaped.rsvpCount}/${shaped.capacity}` : `${shaped.rsvpCount}`,
+      capacityText: `${shaped.rsvpCount}`,
       status: shaped.status,
       minutesUntilStart: shaped.minutesUntilStart,
     };

@@ -40,16 +40,6 @@ export async function POST(req, { params }) {
     return NextResponse.json({ joined: false });
   }
 
-  if (session.capacity != null) {
-    const { count } = await supabase
-      .from("session_rsvps")
-      .select("id", { count: "exact", head: true })
-      .eq("session_id", params.id);
-    if ((count || 0) >= session.capacity) {
-      return NextResponse.json({ error: "This session is full." }, { status: 409 });
-    }
-  }
-
   const { error } = await supabase.from("session_rsvps").insert({
     session_id: params.id,
     user_id: userId,
