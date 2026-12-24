@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { questionsToPages, sleep } from "@/components/shared";
 
 export function PostingsTab({ onPostingsChanged }) {
@@ -172,7 +172,44 @@ function questionsForEditor(questions) {
       options: Array.isArray(question.options) ? question.options : [],
       required: question.required !== false,
       page: question.page || pageIndex + 1,
+      description: question.description || "",
+      sectionTitle: question.sectionTitle || "",
+      sectionDescription: question.sectionDescription || "",
     }))
+  );
+}
+
+function QuestionLabelEditor({ question, onChange }) {
+  const inputRef = useRef(null);
+
+  function format(marker) {
+    const input = inputRef.current;
+    if (!input) return;
+    const start = input.selectionStart;
+    const end = input.selectionEnd;
+    const selected = question.label.slice(start, end) || "text";
+    onChange(`${question.label.slice(0, start)}${marker}${selected}${marker}${question.label.slice(end)}`);
+    requestAnimationFrame(() => {
+      input.focus();
+      input.setSelectionRange(start + marker.length, start + marker.length + selected.length);
+    });
+  }
+
+  return (
+    <>
+      <div className="staff-actions" style={{ marginBottom: 6 }}>
+        <button type="button" className="btn btn-ghost btn-sm" onMouseDown={(e) => e.preventDefault()} onClick={() => format("**")} aria-label="Bold question text"><strong>B</strong></button>
+        <button type="button" className="btn btn-ghost btn-sm" onMouseDown={(e) => e.preventDefault()} onClick={() => format("*")} aria-label="Italic question text"><em>I</em></button>
+        <button type="button" className="btn btn-ghost btn-sm" onMouseDown={(e) => e.preventDefault()} onClick={() => format("__")} aria-label="Underline question text"><u>U</u></button>
+      </div>
+      <textarea
+        ref={inputRef}
+        rows={2}
+        value={question.label}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="Enter your question"
+      />
+    </>
   );
 }
 
@@ -254,6 +291,9 @@ function PostingForm({ initial, onSubmit, submitLabel, onCancel }) {
         options: [],
         required: true,
         page: q.page || pageIndex + 1,
+        description: "",
+        sectionTitle: "",
+        sectionDescription: "",
       }))
     ));
     setQuestionError("");
@@ -290,6 +330,23 @@ function PostingForm({ initial, onSubmit, submitLabel, onCancel }) {
     setQuestions((current) => current.map((question) => question.id === id ? { ...question, ...changes } : question));
   }
 
+  function moveQuestionToPage(id, page) {
+    setQuestions((current) => {
+      const question = current.find((item) => item.id === id);
+      if (question?.page === page) return current;
+      const destination = current.find((item) => item.id !== id && item.page === page);
+      return current.map((item) => item.id === id
+        ? {
+            ...item,
+            page,
+            sectionTitle: destination?.sectionTitle || "",
+            sectionDescription: destination?.sectionDescription || "",
+          }
+        : item
+      );
+    });
+  }
+
   function addQuestion(onNewPage = false) {
     const lastPage = questions.reduce((max, question) => Math.max(max, question.page || 1), 0);
     setQuestions((current) => [...current, {
@@ -299,6 +356,9 @@ function PostingForm({ initial, onSubmit, submitLabel, onCancel }) {
       options: [],
       required: true,
       page: onNewPage && questions.length ? lastPage + 1 : Math.max(lastPage, 1),
+      description: "",
+      sectionTitle: "",
+      sectionDescription: "",
     }]);
     setQuestionError("");
   }
@@ -312,6 +372,7 @@ function PostingForm({ initial, onSubmit, submitLabel, onCancel }) {
       label: question.label.trim(),
       options: [...new Set((question.options || []).map((option) => option.trim()).filter(Boolean))],
       page: Number(question.page) || 1,
+      description: question.description.trim(),
     }));
     if (cleanedQuestions.some((question) => !question.label)) {
       setQuestionError("Add a question label or remove the blank question.");
@@ -323,7 +384,12 @@ function PostingForm({ initial, onSubmit, submitLabel, onCancel }) {
     }
     const pageOrder = [...new Set(cleanedQuestions.map((question) => question.page))].sort((a, b) => a - b);
     const pageRemap = Object.fromEntries(pageOrder.map((page, index) => [page, index + 1]));
-    const normalizedQuestions = cleanedQuestions.map((question) => ({ ...question, page: pageRemap[question.page] }));
+    const normalizedQuestions = cleanedQuestions.map((question) => ({
+      ...question,
+      page: pageRemap[question.page],
+      sectionTitle: question.sectionTitle.trim(),
+      sectionDescription: question.sectionDescription.trim(),
+    }));
     const normalizedPageImages = Object.fromEntries(
       Object.entries(pageImages)
         .filter(([page]) => page === "0" || page === "final" || pageRemap[Number(page)])
@@ -457,6 +523,36 @@ function PostingForm({ initial, onSubmit, submitLabel, onCancel }) {
           </div>
         )}
 
+        {[...new Set(questions.map((question) => question.page || 1))].sort((a, b) => a - b).map((page) => {
+          const section = questions.find((question) => (question.page || 1) === page);
+          return (
+            <div key={page} className="posting-form" style={{ padding: 12, marginBottom: 10 }}>
+              <strong style={{ display: "block", fontSize: 12.5, marginBottom: 8 }}>Section {page}</strong>
+              <div className="field-sm">
+                <label>Section name</label>
+                <input
+                  value={section.sectionTitle}
+                  onChange={(e) => setQuestions((current) => current.map((question) =>
+                    (question.page || 1) === page ? { ...question, sectionTitle: e.target.value } : question
+                  ))}
+                  placeholder={`Section ${page}`}
+                />
+              </div>
+              <div className="field-sm" style={{ marginBottom: 0 }}>
+                <label>Section description or instructions</label>
+                <textarea
+                  rows={2}
+                  value={section.sectionDescription}
+                  onChange={(e) => setQuestions((current) => current.map((question) =>
+                    (question.page || 1) === page ? { ...question, sectionDescription: e.target.value } : question
+                  ))}
+                  placeholder="Optional guidance shown above this section's questions"
+                />
+              </div>
+            </div>
+          );
+        })}
+
         {questions.map((question, index) => (
           <div key={question.id} style={{ border: "1px solid var(--line)", borderRadius: 9, padding: 12, marginBottom: 10 }}>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", marginBottom: 8 }}>
@@ -466,8 +562,17 @@ function PostingForm({ initial, onSubmit, submitLabel, onCancel }) {
               </button>
             </div>
             <div className="field-sm">
-              <label>Question</label>
-              <input value={question.label} onChange={(e) => updateQuestion(question.id, { label: e.target.value })} placeholder="Enter your question" />
+              <label>Question Q{index + 1}</label>
+              <QuestionLabelEditor question={question} onChange={(label) => updateQuestion(question.id, { label })} />
+            </div>
+            <div className="field-sm">
+              <label>Question guidance (optional)</label>
+              <textarea
+                rows={2}
+                value={question.description}
+                onChange={(e) => updateQuestion(question.id, { description: e.target.value })}
+                placeholder="For example: Negative answers will get you rejected."
+              />
             </div>
             <div className="posting-grid">
               <div className="field-sm">
@@ -478,7 +583,7 @@ function PostingForm({ initial, onSubmit, submitLabel, onCancel }) {
               </div>
               <div className="field-sm">
                 <label>Page</label>
-                <select value={question.page || 1} onChange={(e) => updateQuestion(question.id, { page: Number(e.target.value) })}>
+                <select value={question.page || 1} onChange={(e) => moveQuestionToPage(question.id, Number(e.target.value))}>
                   {Array.from({ length: Math.max(1, questions.reduce((max, item) => Math.max(max, item.page || 1), 1) + 1) }, (_, i) => (
                     <option key={i + 1} value={i + 1}>Page {i + 1}</option>
                   ))}

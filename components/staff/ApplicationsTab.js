@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, Fragment } from "react";
+import { RichText } from "@/components/shared";
 
 export function ApplicationsTab() {
   const [apps, setApps] = useState(null);
@@ -80,7 +81,7 @@ export function ApplicationsTab() {
                     <div className="answers-box">
                       {Object.entries(a.answers || {}).map(([qid, val]) => (
                         <div key={qid} className="answer-item">
-                          <div className="answer-q">{a.questionLabels?.[qid] || qid}</div>
+                          <div className="answer-q"><RichText text={a.questionLabels?.[qid] || qid} /></div>
                           <div className="answer-v">{Array.isArray(val) ? val.join(", ") : val}</div>
                         </div>
                       ))}

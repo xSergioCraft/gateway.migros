@@ -2,11 +2,7 @@
 
 import { useEffect, useState, Fragment } from "react";
 import { useSite } from "@/components/SiteShell";
-import { useCountdown, questionsToPages } from "@/components/shared";
-
-function sentenceCount(txt) {
-  return (txt.match(/[.!?]+(\s|$)/g) || []).length;
-}
+import { RichText, useCountdown, questionsToPages } from "@/components/shared";
 
 function Landing({ postings, onApply }) {
   return (
@@ -66,6 +62,7 @@ function Apply({ posting, blacklisted, section, setSection, answers, setAnswers,
   const sections = questionsToPages(posting.questions || []);
   const totalSections = sections.length;
   const pageImages = posting.page_images || {};
+  const questionNumbers = new Map(sections.flat().map((question, index) => [question.id, index + 1]));
 
   return (
     <div className="mh-subpage careers-subpage apply-wrap">
@@ -124,6 +121,7 @@ function Apply({ posting, blacklisted, section, setSection, answers, setAnswers,
                   section={section}
                   totalSections={totalSections}
                   questions={sections[section - 1]}
+                  questionNumbers={questionNumbers}
                   setSection={setSection}
                   answers={answers}
                   setAnswers={setAnswers}
@@ -180,7 +178,7 @@ function IdentityStep({ authUser, openProfile, onContinue, totalSections, image 
   );
 }
 
-function QuestionSection({ section, totalSections, questions, setSection, answers, setAnswers, onSubmit, image }) {
+function QuestionSection({ section, totalSections, questions, questionNumbers, setSection, answers, setAnswers, onSubmit, image }) {
   const dots = Array.from({ length: totalSections }, (_, i) => {
     const idx = i + 1;
     let cls = "step-dot";
@@ -207,22 +205,23 @@ function QuestionSection({ section, totalSections, questions, setSection, answer
     <>
       <PageImage src={image} />
       <div className="section-progress">{dots}</div>
-      <div className="section-label">SECTION {section} OF {totalSections}</div>
+      <div className="section-label">
+        {questions[0]?.sectionTitle || `SECTION ${section}`} · {section} OF {totalSections}
+      </div>
+      {questions[0]?.sectionDescription && (
+        <p className="hint" style={{ whiteSpace: "pre-wrap", marginBottom: 18 }}>{questions[0].sectionDescription}</p>
+      )}
       {questions.map((q) => {
         const val = answers[q.id] ?? (q.type === "checkboxes" ? [] : "");
-        const sc = typeof val === "string" ? sentenceCount(val) : 0;
         const type = q.type || "paragraph";
         const options = Array.isArray(q.options) ? q.options : [];
         const update = (value) => setAnswers({ ...answers, [q.id]: value });
         return (
           <div className="field" key={q.id}>
-            <label>{q.label} {q.required === false ? <span className="hint">(optional)</span> : <span className="req">*</span>}</label>
-            {type === "paragraph" && <div className="hint">A minimum of 4 sentences is expected. Single-sentence answers will not be accepted.</div>}
+            <label>Q{questionNumbers.get(q.id) || 1}: <RichText text={q.label} /> {q.required === false ? <span className="hint">(optional)</span> : <span className="req">*</span>}</label>
+            {q.description && <div className="hint" style={{ whiteSpace: "pre-wrap" }}>{q.description}</div>}
             {type === "paragraph" ? (
-              <>
-                <textarea placeholder="Your answer..." value={val} onChange={(e) => update(e.target.value)} />
-                <div className="count">{sc} sentence{sc === 1 ? "" : "s"} detected</div>
-              </>
+              <textarea placeholder="Your answer..." value={val} onChange={(e) => update(e.target.value)} />
             ) : type === "short_answer" || type === "number" || type === "date" ? (
               <input
                 type={type === "short_answer" ? "text" : type}
