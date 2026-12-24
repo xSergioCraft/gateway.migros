@@ -4,16 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { DEFAULT_SETTINGS } from "@/lib/userSettings";
 
 const TABS = [
-  { id: "appearance", label: "Appearance" },
   { id: "schedule", label: "Schedule" },
   { id: "notifications", label: "Notifications" },
   { id: "gateway", label: "Gateway" },
-];
-
-const THEMES = [
-  { id: "default", label: "Classic", sub: "Navy & amber" },
-  { id: "light", label: "White", sub: "Black on white" },
-  { id: "dark", label: "Black", sub: "White on black" },
 ];
 
 const NOTIFY_ROWS = [
@@ -50,7 +43,7 @@ function Segmented({ value, options, onChange }) {
 }
 
 export default function SettingsModal({ settings, updateSettings, saveState, onClose, authUser }) {
-  const [tab, setTab] = useState("appearance");
+  const [tab, setTab] = useState("schedule");
 
   useEffect(() => {
     const onKey = (e) => e.key === "Escape" && onClose();
@@ -94,40 +87,6 @@ export default function SettingsModal({ settings, updateSettings, saveState, onC
         </div>
 
         <div className="settings-body">
-          {tab === "appearance" && (
-            <>
-              <h4>Theme</h4>
-              <div className="theme-grid">
-                {THEMES.map((t) => (
-                  <button
-                    key={t.id}
-                    type="button"
-                    className={"theme-card theme-" + t.id + (settings.theme === t.id ? " active" : "")}
-                    onClick={() => updateSettings({ theme: t.id })}
-                  >
-                    <span className="theme-preview"><i></i><i></i><i></i></span>
-                    <span className="theme-name">{t.label}</span>
-                    <span className="theme-sub">{t.sub}</span>
-                  </button>
-                ))}
-              </div>
-
-              <h4>Density</h4>
-              <Segmented
-                value={settings.density}
-                onChange={(v) => updateSettings({ density: v })}
-                options={[{ id: "comfortable", label: "Comfortable" }, { id: "compact", label: "Compact" }]}
-              />
-
-              <Switch
-                label="Reduce motion"
-                hint="Turns off hover animations and transitions."
-                checked={settings.reduceMotion}
-                onChange={(v) => updateSettings({ reduceMotion: v })}
-              />
-            </>
-          )}
-
           {tab === "schedule" && (
             <>
               <h4>Time format</h4>
