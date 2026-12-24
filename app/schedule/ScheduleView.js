@@ -46,7 +46,6 @@ export function SessionsBoard({ sessions, authUser, onToggleRsvp, openProfile })
 
 function SessionCard({ s, authUser, onToggleRsvp, openProfile, readOnly }) {
   const { settings } = useSite();
-  const full = s.capacity != null && s.rsvpCount >= s.capacity && !s.iAmGoing;
   return (
     <div className="job-card session-card">
       <div className="job-stub" style={{ background: TYPE_COLOR[s.type] || "var(--navy)" }}></div>
@@ -62,16 +61,15 @@ function SessionCard({ s, authUser, onToggleRsvp, openProfile, readOnly }) {
         <HostRow hostUsername={s.hostUsername} coHosts={s.coHosts} />
         <div className="job-foot">
           <span className="job-req">
-            {formatWhen(s, settings)} · {s.durationMinutes}m {s.capacity != null && `· ${s.rsvpCount}/${s.capacity} spots`}
+            {formatWhen(s, settings)} · {s.durationMinutes}m
           </span>
           {!readOnly && s.status !== "completed" && (
             authUser ? (
               <button
                 className={s.iAmGoing ? "btn btn-ghost btn-sm" : "btn btn-amber btn-sm"}
-                disabled={full}
                 onClick={() => onToggleRsvp(s.id)}
               >
-                {s.iAmGoing ? "Cancel Notify" : full ? "Full" : "Notify Me"}
+                {s.iAmGoing ? "Cancel Notify" : "Notify Me"}
               </button>
             ) : (
               <button className="btn btn-ghost btn-sm" onClick={openProfile}>Sign in to get notified</button>

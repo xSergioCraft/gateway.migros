@@ -4,8 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
-    "start": "next start"
+    "build": "node scripts/check-repository-owner.js && next build",
+    "start": "node scripts/check-repository-owner.js && next start"
   },
   "dependencies": {
     "next": "14.2.35",

@@ -67,7 +67,7 @@ export async function GET(req) {
       coHostPeople: shaped.coHosts.map(toPerson),
       startsAt: shaped.startsAt,
       durationMinutes: shaped.durationMinutes,
-      capacityText: shaped.capacity != null ? `${shaped.rsvpCount}/${shaped.capacity}` : `${shaped.rsvpCount}`,
+      capacityText: `${shaped.rsvpCount}`,
       status: shaped.status,
       minutesUntilStart: shaped.minutesUntilStart,
     };

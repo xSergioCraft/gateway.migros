@@ -86,13 +86,6 @@ export async function PATCH(req, { params }) {
       }
       updates.duration_minutes = duration;
     }
-    if (body.capacity !== undefined) {
-      const cap = body.capacity === null || body.capacity === "" ? null : Number(body.capacity);
-      if (cap !== null && (!Number.isFinite(cap) || cap < 1)) {
-        return NextResponse.json({ error: "Capacity must be a positive number, or empty for unlimited." }, { status: 400 });
-      }
-      updates.capacity = cap === null ? null : Math.round(cap);
-    }
   }
 
   const { data, error } = await supabase

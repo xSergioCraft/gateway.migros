@@ -57,6 +57,10 @@ Push this project to a GitHub repo, then in Vercel:
   `package.json` and the `app/` folder are in the repo — this is different from
   the "Other" preset you used for the plain HTML version).
 - **Root Directory**: `./` if this project is at the repo root.
+- Keep Vercel's **Automatically expose System Environment Variables** enabled.
+  Vercel production builds and starts are restricted to repositories owned by
+  `xSergioCraft`; deployments from forks or repositories with an unknown owner
+  will stop before starting.
 - Add the environment variables above.
 - **Deploy**.
 
@@ -180,8 +184,7 @@ endpoint. The Discord-formatted, read-only schedule at
 ### 7.3 On the website
 
 - Everyone gets a **"Schedule"** button in the top bar → shows all upcoming/live
-  sessions, who's hosting, and an **RSVP** button (with a live spots counter if
-  the session has a capacity limit).
+  sessions, who's hosting, and an **RSVP** button.
 - Staff with **Postings manager** level or higher get a **"Sesiones"** tab in
   the Staff panel to create, cancel, and see who RSVP'd to each one.
 
@@ -197,7 +200,8 @@ Board" bot you showed me. Rough setup inside BotGhost's command/event builder:
    - URL: `https://YOUR-SITE.vercel.app/api/external/sessions?key=YOUR_EXTERNAL_API_KEY`
    - This gives you a variable (usually named after the action) containing the
      JSON response — it has a `sessions` array, each with `title`, `host`,
-     `coHosts`, `startsAt`, `durationMinutes`, `capacityText`, `status`.
+     `coHosts`, `startsAt`, `durationMinutes`, `capacityText` (signup count),
+     `status`.
    - To use Discord's localized timestamps instead, request the public endpoint
      `https://YOUR-SITE.vercel.app/api/external/sessions/discord` (no key needed).
      In this response, `startsAt` uses `<t:UNIX_SECONDS:F>` (localized full
@@ -621,7 +625,7 @@ on the server, not just hidden in the UI.
 ### 19.3 What can be edited
 
 In the Sessions tab, click a session, then **Edit session**: type, title, description,
-host, co-hosts, date & time, duration and capacity. Changing the date/time DMs everyone
+host, co-hosts, date & time, and duration. Changing the date/time DMs everyone
 who signed up. Changing the type requires permission to host the new type
 (or "Edit ALL sessions").
 
