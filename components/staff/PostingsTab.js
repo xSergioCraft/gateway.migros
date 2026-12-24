@@ -378,8 +378,8 @@ function PostingForm({ initial, onSubmit, submitLabel, onCancel }) {
       setQuestionError("Add a question label or remove the blank question.");
       return;
     }
-    if (cleanedQuestions.some((question) => ["multiple_choice", "checkboxes", "dropdown"].includes(question.type) && question.options.length < 2)) {
-      setQuestionError("Choice questions need at least two answer options.");
+    if (cleanedQuestions.some((question) => ["multiple_choice", "checkboxes", "dropdown"].includes(question.type) && question.options.length < 1)) {
+      setQuestionError("Choice questions need at least one answer option.");
       return;
     }
     const pageOrder = [...new Set(cleanedQuestions.map((question) => question.page))].sort((a, b) => a - b);
