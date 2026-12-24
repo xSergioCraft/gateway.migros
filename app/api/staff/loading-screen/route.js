@@ -64,6 +64,7 @@ export async function PUT(req) {
       messages: config.messages.length,
       owners: config.owners.people.length,
       enabled: config.enabled,
+      winterTheme: config.winterTheme,
       background: config.background.type,
       transition: config.transition,
     },

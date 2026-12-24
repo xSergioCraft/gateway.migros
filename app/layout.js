@@ -63,6 +63,7 @@ export default async function RootLayout({ children }) {
       </head>
       <body>
         <SiteProvider overlay={ls.enabled ? <LoadingScreen config={ls} /> : null}>{children}</SiteProvider>
+        {ls.winterTheme && <div className="site-winter-overlay" aria-hidden="true" />}
       </body>
     </html>
   );

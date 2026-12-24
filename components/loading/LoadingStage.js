@@ -73,7 +73,7 @@ export function Logo({ url, animation = "float", isStatic = false }) {
   );
 }
 
-function Background({ bg, reduced, onMediaReady }) {
+function Background({ bg, reduced, onMediaReady, winterTheme }) {
   const wantsImage = bg.type === "image" && bg.imageUrl;
   const wantsVideo = bg.type === "video" && bg.videoUrl && !reduced;
   const readyRef = useRef(false);
@@ -126,6 +126,7 @@ function Background({ bg, reduced, onMediaReady }) {
         />
       )}
       {media && <div className="ls-bg-shade" />}
+      {winterTheme && <div className="ls-snow" aria-hidden="true" />}
       <div className="ls-vignette" />
     </div>
   );
@@ -281,7 +282,7 @@ export function LoadingStage({
     <div
       ref={rootRef}
       className={
-        "ls-root " + (contained ? "is-contained" : "is-live") + (preview ? " is-preview" : "") + (leaving ? " is-leaving" : "") + (ready ? " is-ready" : "")
+        "ls-root " + (contained ? "is-contained" : "is-live") + (preview ? " is-preview" : "") + (config.winterTheme ? " is-winter" : "") + (leaving ? " is-leaving" : "") + (ready ? " is-ready" : "")
       }
       style={style}
       role={contained ? undefined : "dialog"}
@@ -291,7 +292,7 @@ export function LoadingStage({
       data-bg={background.type}
     >
       <div ref={veilRef} className="ls-veil">
-        <Background bg={background} reduced={reducedMotion} onMediaReady={onMediaReady} />
+        <Background bg={background} reduced={reducedMotion} onMediaReady={onMediaReady} winterTheme={config.winterTheme} />
 
         <div className="ls-content">
           <div className="ls-stack">
