@@ -2,14 +2,11 @@ import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { shapeSession } from "@/lib/sessions";
 import { verifySession, SESSION_COOKIE } from "@/lib/jwt";
-import { ensureRecurringSessionsGenerated } from "@/lib/recurrence";
 
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 export async function GET(req) {
-  await ensureRecurringSessionsGenerated(supabase);
-
   // Show anything not cancelled, that hasn't finished more than 3 hours ago
   // (keeps "in progress" ones visible a bit after they technically end, and
   // avoids the board being cluttered with old sessions).

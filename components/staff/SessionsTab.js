@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { HostRow, TYPE_COLOR, TYPE_LABEL } from "@/components/shared";
+import { defaultSessionDuration, hasCustomSessionDuration } from "@/lib/sessionRules";
 
 const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -15,11 +16,8 @@ function startOfWeek(d) {
 }
 
 export function SessionsTab({ permissions, myUsername }) {
-  const [subTab, setSubTab] = useState("board"); // "board" | "recurring"
   const [sessions, setSessions] = useState(null);
-  const [recurrences, setRecurrences] = useState(null);
   const [showNewSession, setShowNewSession] = useState(false);
-  const [showNewRecurring, setShowNewRecurring] = useState(false);
   const [weekStart, setWeekStart] = useState(() => startOfWeek(new Date()));
   const [selectedDay, setSelectedDay] = useState(() => new Date());
   const [showMineOnly, setShowMineOnly] = useState(false);
@@ -30,14 +28,9 @@ export function SessionsTab({ permissions, myUsername }) {
   useEffect(() => { load(); }, []);
 
   async function load() {
-    const [sRes, rRes] = await Promise.all([
-      fetch("/api/staff/sessions"),
-      fetch("/api/staff/session-recurrences"),
-    ]);
+    const sRes = await fetch("/api/staff/sessions");
     const sData = await sRes.json();
-    const rData = await rRes.json();
     setSessions(sData.sessions || []);
-    setRecurrences(rData.recurrences || []);
   }
 
   async function createSession(payload) {
@@ -49,35 +42,6 @@ export function SessionsTab({ permissions, myUsername }) {
     const data = await res.json();
     if (!res.ok) { alert("Couldn't create session: " + (data.error || "unknown error")); return; }
     setShowNewSession(false);
-    await load();
-  }
-
-  async function createRecurrence(payload) {
-    const res = await fetch("/api/staff/session-recurrences", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
-    });
-    const data = await res.json();
-    if (!res.ok) { alert("Couldn't create recurring session: " + (data.error || "unknown error")); return; }
-    setShowNewRecurring(false);
-    await load();
-  }
-
-  async function toggleRecurrence(id, active) {
-    const res = await fetch(`/api/staff/session-recurrences/${id}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ active }),
-    });
-    if (!res.ok) { const d = await res.json(); alert("Couldn't update: " + (d.error || "unknown error")); return; }
-    await load();
-  }
-
-  async function deleteRecurrence(id) {
-    if (!confirm("Stop this recurring session? Sessions already generated from it are kept - this just stops making new ones.")) return;
-    const res = await fetch(`/api/staff/session-recurrences/${id}`, { method: "DELETE" });
-    if (!res.ok) { const d = await res.json(); alert("Couldn't delete: " + (d.error || "unknown error")); return; }
     await load();
   }
 
@@ -120,7 +84,7 @@ export function SessionsTab({ permissions, myUsername }) {
     await load();
   }
 
-  if (sessions === null || recurrences === null) return <p className="auth-hint">Loading...</p>;
+  if (sessions === null) return <p className="auth-hint">Loading...</p>;
 
   const weekDays = Array.from({ length: 7 }, (_, i) => {
     const d = new Date(weekStart);
@@ -139,28 +103,15 @@ export function SessionsTab({ permissions, myUsername }) {
   return (
     <div>
       <div className="staff-actions" style={{ marginBottom: 16 }}>
-        <button className={"staff-tab" + (subTab === "board" ? " active" : "")} onClick={() => setSubTab("board")}>Board</button>
-        <button className={"staff-tab" + (subTab === "recurring" ? " active" : "")} onClick={() => setSubTab("recurring")}>Recurring</button>
         <span style={{ flex: 1 }} />
-        {subTab === "board" ? (
-          <button className="btn btn-amber btn-sm" onClick={() => { setShowNewSession((v) => !v); setShowNewRecurring(false); }}>
-            {showNewSession ? "Cancel" : "+ New session"}
-          </button>
-        ) : (
-          <button className="btn btn-amber btn-sm" onClick={() => { setShowNewRecurring((v) => !v); setShowNewSession(false); }}>
-            {showNewRecurring ? "Cancel" : "+ New recurring session"}
-          </button>
-        )}
+        <button className="btn btn-amber btn-sm" onClick={() => setShowNewSession((v) => !v)}>
+          {showNewSession ? "Cancel" : "+ New session"}
+        </button>
       </div>
 
       {showNewSession && <NewSessionForm onCreate={createSession} permissions={permissions} />}
-      {showNewRecurring && <RecurringSessionForm onCreate={createRecurrence} permissions={permissions} />}
 
-      {subTab === "recurring" ? (
-        <RecurringList recurrences={recurrences} onToggle={toggleRecurrence} onDelete={deleteRecurrence} />
-      ) : (
-        <>
-          <div className="week-strip">
+        <div className="week-strip">
             {weekDays.map((d) => {
               const isSelected = d.toDateString() === selectedDay.toDateString();
               const isToday = d.toDateString() === new Date().toDateString();
@@ -306,12 +257,9 @@ export function SessionsTab({ permissions, myUsername }) {
               </div>
             </div>
           )}
-        </>
-      )}
     </div>
   );
 }
-
 function toLocalInput(iso) {
   const d = new Date(iso);
   const pad = (n) => String(n).padStart(2, "0");
@@ -331,7 +279,9 @@ function EditSessionForm({ session, permissions, onSave, onCancel }) {
     hostUsername: session.hostUsername,
     coHostsText: (session.coHosts || []).join(", "),
     startsAt: toLocalInput(session.startsAt),
-    durationMinutes: session.durationMinutes,
+    durationMinutes: hasCustomSessionDuration(session.type)
+      ? session.durationMinutes
+      : defaultSessionDuration(session.type),
     capacity: session.capacity ?? "",
   });
   const [saving, setSaving] = useState(false);
@@ -346,7 +296,9 @@ function EditSessionForm({ session, permissions, onSave, onCancel }) {
       hostUsername: form.hostUsername,
       coHosts: form.coHostsText.split(",").map((c) => c.trim()).filter(Boolean),
       startsAt: new Date(form.startsAt).toISOString(),
-      durationMinutes: Number(form.durationMinutes) || 60,
+      durationMinutes: hasCustomSessionDuration(form.type)
+        ? Number(form.durationMinutes)
+        : defaultSessionDuration(form.type),
       capacity: form.capacity === "" ? null : Number(form.capacity),
     });
     setSaving(false);
@@ -357,7 +309,7 @@ function EditSessionForm({ session, permissions, onSave, onCancel }) {
       <div className="posting-grid">
         <div className="field-sm">
           <label>Type</label>
-          <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
+          <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value, durationMinutes: defaultSessionDuration(e.target.value) })}>
             {allowedTypes.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
           </select>
         </div>
@@ -368,8 +320,12 @@ function EditSessionForm({ session, permissions, onSave, onCancel }) {
         </div>
         <div className="field-sm"><label>Host (username)</label><input value={form.hostUsername} onChange={(e) => setForm({ ...form, hostUsername: e.target.value })} required /></div>
         <div className="field-sm"><label>Co-hosts (comma-separated)</label><input value={form.coHostsText} onChange={(e) => setForm({ ...form, coHostsText: e.target.value })} /></div>
-        <div className="field-sm"><label>Date & time</label><input type="datetime-local" value={form.startsAt} onChange={(e) => setForm({ ...form, startsAt: e.target.value })} required /></div>
-        <div className="field-sm"><label>Duration (minutes)</label><input type="number" min="1" value={form.durationMinutes} onChange={(e) => setForm({ ...form, durationMinutes: e.target.value })} required /></div>
+        <div className="field-sm"><label>Date & time (on the hour)</label><input type="datetime-local" step="3600" value={form.startsAt} onChange={(e) => setForm({ ...form, startsAt: e.target.value })} required /></div>
+        {hasCustomSessionDuration(form.type) ? (
+          <div className="field-sm"><label>Duration (minutes)</label><input type="number" min="1" step="1" value={form.durationMinutes} onChange={(e) => setForm({ ...form, durationMinutes: e.target.value })} required /></div>
+        ) : (
+          <div className="field-sm"><label>Duration</label><div>{defaultSessionDuration(form.type)} minutes (fixed)</div></div>
+        )}
         <div className="field-sm"><label>Capacity (empty = unlimited)</label><input type="number" min="1" value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} /></div>
       </div>
       <p className="auth-hint" style={{ marginTop: 0 }}>
@@ -383,36 +339,6 @@ function EditSessionForm({ session, permissions, onSave, onCancel }) {
     </form>
   );
 }
-
-function RecurringList({ recurrences, onToggle, onDelete }) {
-  if (recurrences.length === 0) return <p className="auth-hint">No recurring sessions set up yet.</p>;
-  return (
-    <div className="staff-table-wrap">
-      <table className="staff-table">
-        <thead><tr><th>Type</th><th>Title</th><th>Host</th><th>Every</th><th>Time (UTC)</th><th>Status</th><th></th></tr></thead>
-        <tbody>
-          {recurrences.map((r) => (
-            <tr key={r.id}>
-              <td><span className="legend-dot" style={{ background: TYPE_COLOR[r.type], marginRight: 6 }}></span>{TYPE_LABEL[r.type]}</td>
-              <td>{r.title}</td>
-              <td>@{r.host_username}</td>
-              <td>{WEEKDAY_LABELS[r.day_of_week]}</td>
-              <td className="mono">{r.time_of_day}</td>
-              <td>{r.active ? <span className="tag">active</span> : <span className="tag" style={{ background: "rgba(92,100,120,.15)", color: "var(--muted)" }}>paused</span>}</td>
-              <td>
-                <div className="staff-actions">
-                  <button className="btn btn-ghost btn-sm" onClick={() => onToggle(r.id, !r.active)}>{r.active ? "Pause" : "Resume"}</button>
-                  <button className="btn btn-danger btn-sm" onClick={() => onDelete(r.id)}>Delete</button>
-                </div>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
-}
-
 const SESSION_TYPES = [
   { value: "training", label: "Training", permKey: "sessions.host.training" },
   { value: "shift", label: "Shift", permKey: "sessions.host.shift" },
@@ -434,7 +360,7 @@ function NewSessionForm({ onCreate, permissions }) {
     hostUsername: "",
     coHostsText: "",
     startsAt: "",
-    durationMinutes: 60,
+    durationMinutes: defaultSessionDuration(allowedTypes[0]?.value || "training"),
     capacity: "",
   });
 
@@ -448,7 +374,9 @@ function NewSessionForm({ onCreate, permissions }) {
       hostUsername: form.hostUsername,
       coHosts,
       startsAt: new Date(form.startsAt).toISOString(),
-      durationMinutes: Number(form.durationMinutes) || 60,
+      durationMinutes: hasCustomSessionDuration(form.type)
+        ? Number(form.durationMinutes)
+        : defaultSessionDuration(form.type),
       capacity: form.capacity ? Number(form.capacity) : null,
     });
   }
@@ -462,7 +390,7 @@ function NewSessionForm({ onCreate, permissions }) {
       <div className="posting-grid">
         <div className="field-sm">
           <label>Type</label>
-          <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
+          <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value, durationMinutes: defaultSessionDuration(e.target.value) })}>
             {allowedTypes.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
           </select>
         </div>
@@ -473,75 +401,15 @@ function NewSessionForm({ onCreate, permissions }) {
         </div>
         <div className="field-sm"><label>Host (username)</label><input value={form.hostUsername} onChange={(e) => setForm({ ...form, hostUsername: e.target.value })} required /></div>
         <div className="field-sm"><label>Co-hosts (comma-separated)</label><input value={form.coHostsText} onChange={(e) => setForm({ ...form, coHostsText: e.target.value })} /></div>
-        <div className="field-sm"><label>Date & time</label><input type="datetime-local" value={form.startsAt} onChange={(e) => setForm({ ...form, startsAt: e.target.value })} required /></div>
-        <div className="field-sm"><label>Duration (minutes)</label><input type="number" value={form.durationMinutes} onChange={(e) => setForm({ ...form, durationMinutes: e.target.value })} /></div>
+        <div className="field-sm"><label>Date & time (on the hour)</label><input type="datetime-local" step="3600" value={form.startsAt} onChange={(e) => setForm({ ...form, startsAt: e.target.value })} required /></div>
+        {hasCustomSessionDuration(form.type) ? (
+          <div className="field-sm"><label>Duration (minutes)</label><input type="number" min="1" step="1" value={form.durationMinutes} onChange={(e) => setForm({ ...form, durationMinutes: e.target.value })} required /></div>
+        ) : (
+          <div className="field-sm"><label>Duration</label><div>{defaultSessionDuration(form.type)} minutes (fixed)</div></div>
+        )}
         <div className="field-sm"><label>Capacity (empty = unlimited)</label><input type="number" value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} /></div>
       </div>
       <button className="btn btn-primary">Create session</button>
-    </form>
-  );
-}
-
-function RecurringSessionForm({ onCreate, permissions }) {
-  const allowedTypes = useAllowedTypes(permissions);
-
-  const [form, setForm] = useState({
-    type: allowedTypes[0]?.value || "training",
-    title: "",
-    hostUsername: "",
-    coHostsText: "",
-    dayOfWeek: 1,
-    timeOfDay: "19:00",
-    durationMinutes: 60,
-    capacity: "",
-  });
-
-  function submit(e) {
-    e.preventDefault();
-    const coHosts = form.coHostsText.split(",").map((s) => s.trim()).filter(Boolean);
-    onCreate({
-      type: form.type,
-      title: form.title,
-      hostUsername: form.hostUsername,
-      coHosts,
-      dayOfWeek: Number(form.dayOfWeek),
-      timeOfDay: form.timeOfDay,
-      durationMinutes: Number(form.durationMinutes) || 60,
-      capacity: form.capacity ? Number(form.capacity) : null,
-    });
-  }
-
-  if (allowedTypes.length === 0) {
-    return <p className="auth-hint">You don't have permission to host any session type yet. Ask an admin to grant one in the Whitelist tab.</p>;
-  }
-
-  return (
-    <form className="posting-form" onSubmit={submit}>
-      <p className="auth-hint" style={{ marginTop: 0 }}>
-        This creates a new session automatically every week on the day/time below - kept generated about 4 weeks
-        ahead at all times. Time is in <b>UTC</b> (not your local time) to keep it unambiguous.
-      </p>
-      <div className="posting-grid">
-        <div className="field-sm">
-          <label>Type</label>
-          <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
-            {allowedTypes.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-          </select>
-        </div>
-        <div className="field-sm"><label>Title</label><input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required /></div>
-        <div className="field-sm"><label>Host (username)</label><input value={form.hostUsername} onChange={(e) => setForm({ ...form, hostUsername: e.target.value })} required /></div>
-        <div className="field-sm"><label>Co-hosts (comma-separated)</label><input value={form.coHostsText} onChange={(e) => setForm({ ...form, coHostsText: e.target.value })} /></div>
-        <div className="field-sm">
-          <label>Repeats every</label>
-          <select value={form.dayOfWeek} onChange={(e) => setForm({ ...form, dayOfWeek: e.target.value })}>
-            {WEEKDAY_LABELS.map((label, idx) => <option key={idx} value={idx}>{label}</option>)}
-          </select>
-        </div>
-        <div className="field-sm"><label>Time (UTC)</label><input type="time" value={form.timeOfDay} onChange={(e) => setForm({ ...form, timeOfDay: e.target.value })} required /></div>
-        <div className="field-sm"><label>Duration (minutes)</label><input type="number" value={form.durationMinutes} onChange={(e) => setForm({ ...form, durationMinutes: e.target.value })} /></div>
-        <div className="field-sm"><label>Capacity (empty = unlimited)</label><input type="number" value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value })} /></div>
-      </div>
-      <button className="btn btn-primary">Create recurring session</button>
     </form>
   );
 }

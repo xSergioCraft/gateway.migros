@@ -4,7 +4,7 @@ import { getStaffContext } from "@/lib/staffAuth";
 import { hasPermission, canHostSessionType, canEditSession } from "@/lib/permissions";
 import { logAudit } from "@/lib/audit";
 import { shapeSession } from "@/lib/sessions";
-import { ensureRecurringSessionsGenerated } from "@/lib/recurrence";
+import { sessionDuration, startsOnFullHour } from "@/lib/sessionRules";
 
 export const dynamic = "force-dynamic";
 
@@ -13,8 +13,6 @@ export async function GET(req) {
   if (!ctx || !hasPermission(ctx.permissions, "sessions.manage")) {
     return NextResponse.json({ error: "Not authorized" }, { status: 403 });
   }
-
-  await ensureRecurringSessionsGenerated(supabase);
 
   const { data: sessions, error } = await supabase
     .from("sessions")
@@ -49,6 +47,16 @@ export async function POST(req) {
   if (!type || !title || !hostUsername || !startsAt) {
     return NextResponse.json({ error: "Missing fields." }, { status: 400 });
   }
+  if (!["training", "shift", "event", "promotional_shift"].includes(type)) {
+    return NextResponse.json({ error: "Invalid session type." }, { status: 400 });
+  }
+  if (!startsOnFullHour(startsAt)) {
+    return NextResponse.json({ error: "Sessions must start on the hour." }, { status: 400 });
+  }
+  const duration = sessionDuration(type, durationMinutes);
+  if (duration === null) {
+    return NextResponse.json({ error: "Duration must be at least 1 minute." }, { status: 400 });
+  }
 
   if (!canHostSessionType(ctx.permissions, type)) {
     return NextResponse.json(
@@ -66,7 +74,7 @@ export async function POST(req) {
       host_username: hostUsername,
       co_hosts: coHosts || [],
       starts_at: new Date(startsAt).toISOString(),
-      duration_minutes: durationMinutes || 60,
+      duration_minutes: duration,
       capacity: capacity || null,
       created_by: ctx.username,
     })

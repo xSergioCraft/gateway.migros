@@ -488,7 +488,7 @@ instead. Everything is enforced server-side too, not just hidden in the UI.
 These stack with the "all forms" checkboxes and with each other (someone
 could have full access to one form and view-only on another, for instance).
 
-## 17. Sessions: manual status, recurring sessions, and a redesigned board
+## 17. Sessions: manual status and a redesigned board
 
 ### 17.1 Run the migration
 
@@ -508,19 +508,13 @@ Cancelling is still its own separate action (the "Cancel session" button) -
 it's not part of the status dropdown, since it also affects RSVPs and
 notifications differently than the three time-based states.
 
-### 17.3 Recurring sessions
+### 17.3 Session scheduling rules
 
-New **"Recurring"** sub-tab inside Sessions. Create one with a type, title,
-host, day of the week, and a time - **entered in UTC**, labelled clearly in
-the form to avoid the kind of timezone mixup we hit earlier with Maintenance
-mode. It then keeps real sessions auto-generated about 4 weeks into the
-future at all times, with no cron job needed - generation happens quietly
-whenever anyone loads the schedule (public board or staff panel), and it's
-safe to run repeatedly (never creates duplicates for the same week).
-
-Pausing a recurrence stops new occurrences from being made; sessions already
-generated stay as they are. Deleting works the same way - it doesn't retroactively
-touch anything already on the calendar.
+Training sessions are fixed at 30 minutes and promotional shifts at 45
+minutes. Only shifts and events allow a custom duration. New sessions must
+start on the hour; these rules are enforced by the scheduling form and API.
+Recurring session creation and generation are no longer available. Sessions
+already generated from older recurring schedules remain on the calendar.
 
 ### 17.4 Redesigned Sessions board (Staff panel)
 
