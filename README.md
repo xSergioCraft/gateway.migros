@@ -173,8 +173,9 @@ In **Vercel → Environment Variables**, add:
 
 - `EXTERNAL_API_KEY` — any long random string (e.g. `openssl rand -hex 32`).
 
-This key is what Discord and Roblox will send to prove they're allowed to read
-the schedule — nobody else can hit `/api/external/sessions` without it.
+This key is required for `/api/external/sessions` and the external notifications
+endpoint. The Discord-formatted, read-only schedule at
+`/api/external/sessions/discord` is public and does not require a key.
 
 ### 7.3 On the website
 
@@ -197,8 +198,8 @@ Board" bot you showed me. Rough setup inside BotGhost's command/event builder:
    - This gives you a variable (usually named after the action) containing the
      JSON response — it has a `sessions` array, each with `title`, `host`,
      `coHosts`, `startsAt`, `durationMinutes`, `capacityText`, `status`.
-   - To use Discord's localized timestamps instead, request
-     `https://YOUR-SITE.vercel.app/api/external/sessions/discord?key=YOUR_EXTERNAL_API_KEY`.
+   - To use Discord's localized timestamps instead, request the public endpoint
+     `https://YOUR-SITE.vercel.app/api/external/sessions/discord` (no key needed).
      In this response, `startsAt` uses `<t:UNIX_SECONDS:F>` (localized full
      date/time) and `startsAtRelative` uses `<t:UNIX_SECONDS:R>` (relative time).
 3. Add a **"Send or Edit a Message"** action, set to *edit* the same message

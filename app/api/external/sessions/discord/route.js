@@ -10,14 +10,7 @@ function toDiscordTimestamp(startsAt, style) {
   return `<t:${unixSeconds}:${style}>`;
 }
 
-export async function GET(req) {
-  const url = new URL(req.url);
-  const key = url.searchParams.get("key") || req.headers.get("x-api-key");
-
-  if (!process.env.EXTERNAL_API_KEY || key !== process.env.EXTERNAL_API_KEY) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
+export async function GET() {
   const cutoff = new Date(Date.now() - 3 * 60 * 60000).toISOString();
   const { data: sessions, error } = await supabase
     .from("sessions")

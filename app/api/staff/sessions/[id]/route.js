@@ -79,7 +79,7 @@ export async function PATCH(req, { params }) {
       updates.starts_at = d.toISOString();
     }
     const effectiveType = updates.type || before.type;
-    if (body.durationMinutes !== undefined || updates.type !== undefined) {
+    if (effectiveType === "shift" || body.durationMinutes !== undefined || updates.type !== undefined) {
       const duration = sessionDuration(effectiveType, body.durationMinutes ?? before.duration_minutes);
       if (duration === null) {
         return NextResponse.json({ error: "Duration must be at least 1 minute." }, { status: 400 });
