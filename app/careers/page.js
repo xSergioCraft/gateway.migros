@@ -111,7 +111,13 @@ function Apply({ posting, blacklisted, section, setSection, answers, setAnswers,
           ) : (
             <>
               {section === 0 && (
-                <IdentityStep authUser={authUser} openProfile={openProfile} onContinue={() => setSection(1)} totalSections={totalSections} image={pageImages["0"]} />
+                <IdentityStep
+                  authUser={authUser}
+                  openProfile={openProfile}
+                  onContinue={() => totalSections === 0 ? onSubmit() : setSection(1)}
+                  totalSections={totalSections}
+                  image={pageImages["0"]}
+                />
               )}
               {section >= 1 && section <= totalSections && (
                 <QuestionSection
@@ -184,9 +190,13 @@ function QuestionSection({ section, totalSections, questions, setSection, answer
   });
 
   function next() {
-    const missing = questions.filter((q) => !(answers[q.id] || "").trim());
+    const missing = questions.filter((q) => {
+      if (q.required === false) return false;
+      const answer = answers[q.id];
+      return Array.isArray(answer) ? answer.length === 0 : !String(answer || "").trim();
+    });
     if (missing.length) {
-      alert("Please answer every question in this section before continuing.");
+      alert("Please answer every required question in this section before continuing.");
       return;
     }
     if (section === totalSections) onSubmit();
@@ -199,18 +209,56 @@ function QuestionSection({ section, totalSections, questions, setSection, answer
       <div className="section-progress">{dots}</div>
       <div className="section-label">SECTION {section} OF {totalSections}</div>
       {questions.map((q) => {
-        const val = answers[q.id] || "";
-        const sc = sentenceCount(val);
+        const val = answers[q.id] ?? (q.type === "checkboxes" ? [] : "");
+        const sc = typeof val === "string" ? sentenceCount(val) : 0;
+        const type = q.type || "paragraph";
+        const options = Array.isArray(q.options) ? q.options : [];
+        const update = (value) => setAnswers({ ...answers, [q.id]: value });
         return (
           <div className="field" key={q.id}>
-            <label>{q.label} <span className="req">*</span></label>
-            <div className="hint">A minimum of 4 sentences is expected. Single-sentence answers will not be accepted.</div>
-            <textarea
-              placeholder="Your answer..."
-              value={val}
-              onChange={(e) => setAnswers({ ...answers, [q.id]: e.target.value })}
-            />
-            <div className="count">{sc} sentence{sc === 1 ? "" : "s"} detected</div>
+            <label>{q.label} {q.required === false ? <span className="hint">(optional)</span> : <span className="req">*</span>}</label>
+            {type === "paragraph" && <div className="hint">A minimum of 4 sentences is expected. Single-sentence answers will not be accepted.</div>}
+            {type === "paragraph" ? (
+              <>
+                <textarea placeholder="Your answer..." value={val} onChange={(e) => update(e.target.value)} />
+                <div className="count">{sc} sentence{sc === 1 ? "" : "s"} detected</div>
+              </>
+            ) : type === "short_answer" || type === "number" || type === "date" ? (
+              <input
+                type={type === "short_answer" ? "text" : type}
+                placeholder={type === "short_answer" ? "Your answer..." : undefined}
+                value={val}
+                onChange={(e) => update(e.target.value)}
+              />
+            ) : type === "dropdown" ? (
+              <select value={val} onChange={(e) => update(e.target.value)}>
+                <option value="">Select an answer</option>
+                {options.map((option, index) => <option key={index} value={option}>{option}</option>)}
+              </select>
+            ) : (
+              <div>
+                {options.map((option, index) => {
+                  const checked = type === "checkboxes" ? val.includes(option) : val === option;
+                  return (
+                    <label key={index} style={{ display: "flex", gap: 8, alignItems: "center", marginBottom: 8, fontWeight: 400 }}>
+                      <input
+                        type={type === "checkboxes" ? "checkbox" : "radio"}
+                        name={q.id}
+                        checked={checked}
+                        onChange={(e) => {
+                          if (type === "checkboxes") {
+                            update(e.target.checked ? [...val, option] : val.filter((item) => item !== option));
+                          } else {
+                            update(option);
+                          }
+                        }}
+                      />
+                      {option}
+                    </label>
+                  );
+                })}
+              </div>
+            )}
           </div>
         );
       })}

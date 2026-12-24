@@ -80,8 +80,8 @@ export function ApplicationsTab() {
                     <div className="answers-box">
                       {Object.entries(a.answers || {}).map(([qid, val]) => (
                         <div key={qid} className="answer-item">
-                          <div className="answer-q">{qid}</div>
-                          <div className="answer-v">{val}</div>
+                          <div className="answer-q">{a.questionLabels?.[qid] || qid}</div>
+                          <div className="answer-v">{Array.isArray(val) ? val.join(", ") : val}</div>
                         </div>
                       ))}
 
