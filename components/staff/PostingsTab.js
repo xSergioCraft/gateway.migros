@@ -90,6 +90,7 @@ export function PostingsTab({ onPostingsChanged }) {
         <div style={{ marginBottom: 20 }}>
           <div className="section-label">EDITING · {editingPosting.title}</div>
           <PostingForm
+            key={editingPosting.slug}
             initial={editingPosting}
             onSubmit={(payload) => handleUpdate(editingPosting.slug, payload)}
             submitLabel="Save changes"
@@ -152,9 +153,27 @@ const IMPORT_STEPS = [
   { key: "scanning", label: "Scanning for images" },
 ];
 
-function questionsToText(questions) {
-  const pages = questionsToPages(questions || []);
-  return pages.map((page) => page.map((q) => q.label).join("\n")).join("\n\n");
+const QUESTION_TYPES = [
+  ["short_answer", "Short answer"],
+  ["paragraph", "Paragraph"],
+  ["multiple_choice", "Single choice"],
+  ["checkboxes", "Multiple select"],
+  ["dropdown", "Dropdown"],
+  ["date", "Date"],
+  ["number", "Number"],
+];
+
+function questionsForEditor(questions) {
+  return questionsToPages(Array.isArray(questions) ? questions : []).flatMap((page, pageIndex) =>
+    page.map((question, index) => ({
+      id: question.id || `q${pageIndex + 1}_${index + 1}`,
+      label: question.label || "",
+      type: QUESTION_TYPES.some(([type]) => type === question.type) ? question.type : "paragraph",
+      options: Array.isArray(question.options) ? question.options : [],
+      required: question.required !== false,
+      page: question.page || pageIndex + 1,
+    }))
+  );
 }
 
 function PostingForm({ initial, onSubmit, submitLabel, onCancel }) {
@@ -169,9 +188,10 @@ function PostingForm({ initial, onSubmit, submitLabel, onCancel }) {
     activity: initial?.activity || "",
     responsibilitiesText: (initial?.responsibilities || []).join("\n"),
     requirementsText: (initial?.requirements || []).join("\n"),
-    questionsText: questionsToText(initial?.questions),
     status: initial?.status === "open" ? "open" : "draft",
   });
+  const [questions, setQuestions] = useState(() => questionsForEditor(initial?.questions));
+  const [questionError, setQuestionError] = useState("");
 
   const [showImport, setShowImport] = useState(false);
   const [importUrl, setImportUrl] = useState("");
@@ -226,11 +246,17 @@ function PostingForm({ initial, onSubmit, submitLabel, onCancel }) {
 
   function applyImportedQuestions() {
     if (!importResult) return;
-    const text = importResult.pages
-      .map((page) => page.filter((q) => !excluded.has(q.id)).map((q) => q.label).join("\n"))
-      .filter(Boolean)
-      .join("\n\n");
-    setForm((f) => ({ ...f, questionsText: text }));
+    setQuestions(importResult.pages.flatMap((page, pageIndex) =>
+      page.filter((q) => !excluded.has(q.id)).map((q, questionIndex) => ({
+        id: q.id || `q${pageIndex + 1}_${questionIndex + 1}`,
+        label: q.label,
+        type: "paragraph",
+        options: [],
+        required: true,
+        page: q.page || pageIndex + 1,
+      }))
+    ));
+    setQuestionError("");
 
     // Merge any image-to-page assignments the staff member picked.
     setPageImages((prev) => {
@@ -260,27 +286,56 @@ function PostingForm({ initial, onSubmit, submitLabel, onCancel }) {
     });
   }
 
+  function updateQuestion(id, changes) {
+    setQuestions((current) => current.map((question) => question.id === id ? { ...question, ...changes } : question));
+  }
+
+  function addQuestion(onNewPage = false) {
+    const lastPage = questions.reduce((max, question) => Math.max(max, question.page || 1), 0);
+    setQuestions((current) => [...current, {
+      id: `q_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      label: "",
+      type: "paragraph",
+      options: [],
+      required: true,
+      page: onNewPage && questions.length ? lastPage + 1 : Math.max(lastPage, 1),
+    }]);
+    setQuestionError("");
+  }
+
   function submit(e) {
     e.preventDefault();
     const responsibilities = form.responsibilitiesText.split("\n").map((s) => s.trim()).filter(Boolean);
     const requirements = form.requirementsText.split("\n").map((s) => s.trim()).filter(Boolean);
-    const questions = form.questionsText
-      .split(/\n\s*\n/) // blank line = new page
-      .map((page) => page.split("\n").map((s) => s.trim()).filter(Boolean))
-      .filter((page) => page.length > 0)
-      .flatMap((pageQuestions, pageIndex) =>
-        pageQuestions.map((label, i) => ({
-          id: "q" + (pageIndex + 1) + "_" + (i + 1),
-          label,
-          page: pageIndex + 1,
-        }))
-      );
+    const cleanedQuestions = questions.map((question) => ({
+      ...question,
+      label: question.label.trim(),
+      options: [...new Set((question.options || []).map((option) => option.trim()).filter(Boolean))],
+      page: Number(question.page) || 1,
+    }));
+    if (cleanedQuestions.some((question) => !question.label)) {
+      setQuestionError("Add a question label or remove the blank question.");
+      return;
+    }
+    if (cleanedQuestions.some((question) => ["multiple_choice", "checkboxes", "dropdown"].includes(question.type) && question.options.length < 2)) {
+      setQuestionError("Choice questions need at least two answer options.");
+      return;
+    }
+    const pageOrder = [...new Set(cleanedQuestions.map((question) => question.page))].sort((a, b) => a - b);
+    const pageRemap = Object.fromEntries(pageOrder.map((page, index) => [page, index + 1]));
+    const normalizedQuestions = cleanedQuestions.map((question) => ({ ...question, page: pageRemap[question.page] }));
+    const normalizedPageImages = Object.fromEntries(
+      Object.entries(pageImages)
+        .filter(([page]) => page === "0" || page === "final" || pageRemap[Number(page)])
+        .map(([page, url]) => [page === "0" || page === "final" ? page : String(pageRemap[Number(page)]), url])
+    );
+    setQuestionError("");
 
     onSubmit({
       title: form.title, dept: form.dept, location: form.location, pay: form.pay, jobType: form.jobType,
       about: form.about, signoff: form.signoff, activity: form.activity,
-      responsibilities, requirements, questions, status: form.status,
-      pageImages,
+      responsibilities, requirements, questions: normalizedQuestions, status: form.status,
+      pageImages: normalizedPageImages,
     });
   }
 
@@ -307,7 +362,7 @@ function PostingForm({ initial, onSubmit, submitLabel, onCancel }) {
       <div className="field-sm"><label>Requirements (one per line)</label><textarea value={form.requirementsText} onChange={(e) => setForm({ ...form, requirementsText: e.target.value })} /></div>
       <div className="field-sm">
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-          <label style={{ marginBottom: 0 }}>Application questions (one per line — leave a blank line between pages)</label>
+          <label style={{ marginBottom: 0 }}>Application questions</label>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowImport((v) => !v)}>
             {showImport ? "Close" : "Import from Google Form"}
           </button>
@@ -402,22 +457,63 @@ function PostingForm({ initial, onSubmit, submitLabel, onCancel }) {
           </div>
         )}
 
-        <textarea
-          value={form.questionsText}
-          onChange={(e) => setForm({ ...form, questionsText: e.target.value })}
-          placeholder={"Why would you like to apply?\nWhat experience do you have?\n\nWhat skills do you bring?"}
-          rows={6}
-        />
+        {questions.map((question, index) => (
+          <div key={question.id} style={{ border: "1px solid var(--line)", borderRadius: 9, padding: 12, marginBottom: 10 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", gap: 8, alignItems: "center", marginBottom: 8 }}>
+              <strong style={{ fontSize: 12.5 }}>Question {index + 1}</strong>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setQuestions((current) => current.filter((item) => item.id !== question.id))}>
+                Remove
+              </button>
+            </div>
+            <div className="field-sm">
+              <label>Question</label>
+              <input value={question.label} onChange={(e) => updateQuestion(question.id, { label: e.target.value })} placeholder="Enter your question" />
+            </div>
+            <div className="posting-grid">
+              <div className="field-sm">
+                <label>Answer type</label>
+                <select value={question.type} onChange={(e) => updateQuestion(question.id, { type: e.target.value })}>
+                  {QUESTION_TYPES.map(([type, label]) => <option key={type} value={type}>{label}</option>)}
+                </select>
+              </div>
+              <div className="field-sm">
+                <label>Page</label>
+                <select value={question.page || 1} onChange={(e) => updateQuestion(question.id, { page: Number(e.target.value) })}>
+                  {Array.from({ length: Math.max(1, questions.reduce((max, item) => Math.max(max, item.page || 1), 1) + 1) }, (_, i) => (
+                    <option key={i + 1} value={i + 1}>Page {i + 1}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            {["multiple_choice", "checkboxes", "dropdown"].includes(question.type) && (
+              <div className="field-sm">
+                <label>Answer options (one per line)</label>
+                <textarea
+                  rows={3}
+                  value={(question.options || []).join("\n")}
+                  onChange={(e) => updateQuestion(question.id, { options: e.target.value.split("\n") })}
+                  placeholder={"Option 1\nOption 2"}
+                />
+              </div>
+            )}
+            <label style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 500 }}>
+              <input type="checkbox" checked={question.required !== false} onChange={(e) => updateQuestion(question.id, { required: e.target.checked })} />
+              Required
+            </label>
+          </div>
+        ))}
+        {questionError && <div className="auth-error">{questionError}</div>}
+        <div className="staff-actions">
+          <button type="button" className="btn btn-ghost btn-sm" onClick={addQuestion}>+ Add question</button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={() => addQuestion(true)}>+ Add question to new page</button>
+        </div>
       </div>
 
       <div className="field-sm">
         <label>Page images (optional — shown while the applicant fills that page)</label>
         <div className="hint">Paste an image URL for any page you want illustrated. Leave blank to skip.</div>
         {(() => {
-          const pageCount = form.questionsText
-            .split(/\n\s*\n/)
-            .map((p) => p.split("\n").map((s) => s.trim()).filter(Boolean))
-            .filter((p) => p.length > 0).length;
+          const pageCount = questions.reduce((max, question) => Math.max(max, question.page || 1), 0);
           const pageOptions = [
             { key: "0", label: "Intro page" },
             ...Array.from({ length: pageCount }, (_, i) => ({ key: String(i + 1), label: `Page ${i + 1}` })),
