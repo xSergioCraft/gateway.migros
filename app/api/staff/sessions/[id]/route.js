@@ -4,6 +4,7 @@ import { getStaffContext } from "@/lib/staffAuth";
 import { hasPermission, canEditSession, canHostSessionType } from "@/lib/permissions";
 import { logAudit } from "@/lib/audit";
 import { enqueueForSessionSubscribers } from "@/lib/notify";
+import { sessionDuration, startsOnFullHour } from "@/lib/sessionRules";
 
 export const dynamic = "force-dynamic";
 
@@ -72,14 +73,18 @@ export async function PATCH(req, { params }) {
     if (body.startsAt !== undefined) {
       const d = new Date(body.startsAt);
       if (isNaN(d.getTime())) return NextResponse.json({ error: "Invalid date/time." }, { status: 400 });
+      if (!startsOnFullHour(d)) {
+        return NextResponse.json({ error: "Sessions must start on the hour." }, { status: 400 });
+      }
       updates.starts_at = d.toISOString();
     }
-    if (body.durationMinutes !== undefined) {
-      const mins = Number(body.durationMinutes);
-      if (!Number.isFinite(mins) || mins < 1) {
+    const effectiveType = updates.type || before.type;
+    if (body.durationMinutes !== undefined || updates.type !== undefined) {
+      const duration = sessionDuration(effectiveType, body.durationMinutes ?? before.duration_minutes);
+      if (duration === null) {
         return NextResponse.json({ error: "Duration must be at least 1 minute." }, { status: 400 });
       }
-      updates.duration_minutes = Math.round(mins);
+      updates.duration_minutes = duration;
     }
     if (body.capacity !== undefined) {
       const cap = body.capacity === null || body.capacity === "" ? null : Number(body.capacity);
