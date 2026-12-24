@@ -197,6 +197,10 @@ Board" bot you showed me. Rough setup inside BotGhost's command/event builder:
    - This gives you a variable (usually named after the action) containing the
      JSON response — it has a `sessions` array, each with `title`, `host`,
      `coHosts`, `startsAt`, `durationMinutes`, `capacityText`, `status`.
+   - To use Discord's localized timestamps instead, request
+     `https://YOUR-SITE.vercel.app/api/external/sessions/discord?key=YOUR_EXTERNAL_API_KEY`.
+     In this response, `startsAt` uses `<t:UNIX_SECONDS:F>` (localized full
+     date/time) and `startsAtRelative` uses `<t:UNIX_SECONDS:R>` (relative time).
 3. Add a **"Send or Edit a Message"** action, set to *edit* the same message
    each time (pick "edit an existing message" and reference the first run's
    message ID) — build the embed text using those variables, looping if
