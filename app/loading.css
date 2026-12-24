@@ -79,6 +79,23 @@ html[data-ls="done"] .ls-root.is-live:not(.is-preview) { display: none; }
   animation: ls-rise linear infinite;
 }
 .ls-floater .mh-i { width: 1em; height: 1em; stroke-width: 1.4; }
+.ls-snow {
+  position: absolute;
+  z-index: 1;
+  inset: -100% 0 0;
+  pointer-events: none;
+  opacity: 0.72;
+  background-image:
+    radial-gradient(2px 2px at 20px 30px, rgba(255,255,255,.9) 99%, transparent),
+    radial-gradient(3px 3px at 70px 90px, rgba(205,232,255,.82) 99%, transparent),
+    radial-gradient(1.5px 1.5px at 130px 40px, rgba(255,255,255,.8) 99%, transparent);
+  background-size: 180px 180px, 240px 240px, 130px 130px;
+  animation: ls-snowfall 18s linear infinite;
+}
+.ls-root.is-winter .ls-blob { background: #9bd7ff; opacity: 0.22; }
+.ls-root.is-winter .ls-vignette {
+  background: radial-gradient(ellipse at 50% 45%, transparent 32%, rgba(153, 207, 244, 0.22) 100%);
+}
 
 /* ---------- layout ---------- */
 .ls-content {
@@ -291,6 +308,9 @@ html[data-ls="done"] .ls-root.is-live:not(.is-preview) { display: none; }
   12% { opacity: 0.16; }
   82% { opacity: 0.12; }
   100% { transform: translateY(-115cqh) rotate(22deg); opacity: 0; }
+}
+@keyframes ls-snowfall {
+  to { transform: translateY(50%); }
 }
 
 @media (prefers-reduced-motion: reduce) {

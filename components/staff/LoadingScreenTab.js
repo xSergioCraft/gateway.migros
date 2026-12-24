@@ -252,6 +252,9 @@ function GeneralSection({ cfg, set }) {
         <Check checked={cfg.enabled} onChange={(v) => set((c) => { c.enabled = v; })}>
           <b>Loading screen enabled</b> — turn it off to go straight to the site
         </Check>
+        <Check checked={cfg.winterTheme} onChange={(v) => set((c) => { c.winterTheme = v; })}>
+          <b>Winter theme for everyone</b> — add falling snow and frosty lighting across the website
+        </Check>
         <Select label="How often" value={cfg.frequency} options={FREQUENCIES} onChange={(v) => set((c) => { c.frequency = v; })}
           hint={'Tip: add ?loadingscreen=1 to any page address to force it, whatever this is set to.'} />
         <div className="lse-row">
