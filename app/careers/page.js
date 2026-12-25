@@ -3,12 +3,21 @@
 import { useEffect, useState, Fragment } from "react";
 import { useSite } from "@/components/SiteShell";
 import { RichText, useCountdown, questionsToPages } from "@/components/shared";
+import { isUpcoming } from "@/lib/postings";
 
 function Landing({ postings, onApply }) {
+  // Re-check every second so the badge appears as soon as a scheduled form opens.
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const timer = setInterval(() => setTick((t) => t + 1), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const hiring = postings.some((job) => !isUpcoming(job));
+
   return (
     <div className="mh-subpage careers-subpage">
       <div className="hero">
-        <div className="eyebrow"><span className="dot"></span>NOW HIRING</div>
+        {hiring && <div className="eyebrow"><span className="dot"></span>NOW HIRING</div>}
         <h1>Want to join the Staff Team?</h1>
         <p>Explore careers across our fast-growing, highly organized, and forever-expanding retail community.</p>
       </div>
@@ -25,7 +34,7 @@ function Landing({ postings, onApply }) {
 }
 
 function JobCard({ job, onApply }) {
-  const isFutureScheduled = job.status === "scheduled" && job.scheduled_open_at && new Date(job.scheduled_open_at) > new Date();
+  const isFutureScheduled = isUpcoming(job);
   const countdown = useCountdown(isFutureScheduled ? job.scheduled_open_at : null);
 
   return (

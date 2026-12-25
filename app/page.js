@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSite } from "@/components/SiteShell";
 import { Icon, BrandMark } from "@/components/HomeParts";
+import { isUpcoming } from "@/lib/postings";
 
 const DEPARTMENTS = [
 
@@ -209,12 +210,25 @@ function MigrosRush() {
 
 export default function HomePage() {
   const { authUser, openProfile } = useSite();
+  const [postings, setPostings] = useState([]);
+  const [, setTick] = useState(0);
+
+  useEffect(() => {
+    fetch("/api/postings")
+      .then((res) => res.json())
+      .then((data) => setPostings(data.postings || []))
+      .catch(() => {});
+    // Re-check every second so the badge appears as soon as a scheduled form opens.
+    const timer = setInterval(() => setTick((t) => t + 1), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const hiring = postings.some((job) => !isUpcoming(job));
 
   return (
     <div className="mh-page">
       <section className="mh-hero">
         <div className="mh-wrap">
-          <Link href="/careers" className="mh-pill"><Icon name="store" />Now hiring</Link>
+          {hiring && <Link href="/careers" className="mh-pill"><Icon name="store" />Now hiring</Link>}
           <h1>Your Local Market, Every Day<span className="mh-dot">.</span></h1>
           <p className="mh-lede">
             Fresh groceries, trusted brands and a friendly community, all in one supermarket roleplay on Roblox.

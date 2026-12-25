@@ -274,9 +274,9 @@ body:has(.mh-subpage) {
 }
 .careers-subpage .eyebrow .dot { background: var(--mh-accent); }
 .careers-subpage .listings {
-  max-width: 1060px;
+  max-width: none;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   padding-bottom: 90px;
 }
