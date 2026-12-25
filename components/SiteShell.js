@@ -384,6 +384,7 @@ export function SiteProvider({ children, overlay = null }) {
       {authUser && (
         <NoticePopup
           notice={notices[0]}
+          count={notices.length}
           onAcknowledge={acknowledgeNotice}
           busy={noticeAckBusy}
           error={noticeAckError}
