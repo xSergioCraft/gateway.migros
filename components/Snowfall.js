@@ -1,10 +1,11 @@
-const FLAKES = Array.from({ length: 40 }, (_, index) => ({
+const FLAKES = Array.from({ length: 54 }, (_, index) => ({
   left: `${(index * 53 + 7) % 100}%`,
-  size: `${2 + (index % 3)}px`,
-  duration: `${9 + (index * 7) % 12}s`,
-  delay: `-${(index * 11) % 20}s`,
-  drift: `${(index * 17) % 61 - 30}px`,
-  opacity: 0.35 + (index % 5) * 0.12,
+  top: `${(index * 37 + 13) % 100}%`,
+  size: `${3 + (index % 4)}px`,
+  duration: `${7 + (index * 7) % 8}s`,
+  delay: `-${(index * 11) % 15}s`,
+  drift: `${(index * 17) % 81 - 40}px`,
+  opacity: 0.55 + (index % 5) * 0.09,
 }));
 
 export function Snowfall({ className }) {
@@ -16,6 +17,7 @@ export function Snowfall({ className }) {
           className="snowflake"
           style={{
             "--snow-left": flake.left,
+            "--snow-top": flake.top,
             "--snow-size": flake.size,
             "--snow-duration": flake.duration,
             "--snow-delay": flake.delay,
