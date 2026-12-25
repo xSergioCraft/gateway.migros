@@ -113,6 +113,7 @@ so nobody loses access).
 
 | Group | Permission | Grants |
 |---|---|---|
+| General | Administrator | Every permission in the staff panel and website, including permissions added to the catalog later |
 | Applications | View | See the Applications tab, read answers |
 | | Accept / reject | Change an application's status |
 | | Delete | Remove an application permanently |
