@@ -34,6 +34,19 @@ export function PostingsTab({ onPostingsChanged }) {
     onPostingsChanged?.();
   }
 
+  async function remove(posting) {
+    if (!window.confirm(`Delete the form "${posting.title}"? This can't be undone.`)) return;
+    const res = await fetch(`/api/staff/postings/${posting.slug}`, { method: "DELETE" });
+    const data = await res.json();
+    if (!res.ok) {
+      alert("Couldn't delete this form: " + (data.error || "unknown error"));
+      return;
+    }
+    if (editingSlug === posting.slug) setEditingSlug(null);
+    await load();
+    onPostingsChanged?.();
+  }
+
   async function handleCreate(payload) {
     const res = await fetch("/api/staff/postings", {
       method: "POST",
@@ -135,6 +148,9 @@ export function PostingsTab({ onPostingsChanged }) {
                     >
                       Schedule
                     </button>
+                    {canCreate && (
+                      <button className="btn btn-danger btn-sm" onClick={() => remove(p)}>Delete</button>
+                    )}
                   </div>
                 </td>
               </tr>
