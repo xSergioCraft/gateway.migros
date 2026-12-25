@@ -59,6 +59,11 @@ export function WhitelistTab() {
   if (entries === null) return <p className="auth-hint">Loading...</p>;
 
   const groups = [...new Set(catalog.map((p) => p.group))];
+  const matchingEntry = entries.find(
+    (entry) =>
+      entry.match_type === form.matchType &&
+      entry.match_value.toLowerCase() === form.matchValue.trim().toLowerCase()
+  );
 
   function labelForPermission(key) {
     if (key.startsWith("forms.manage:")) {
@@ -160,7 +165,9 @@ export function WhitelistTab() {
           </div>
         </div>
 
-        <button className="btn btn-primary" style={{ marginTop: 14 }}>Add to whitelist</button>
+        <button className="btn btn-primary" style={{ marginTop: 14 }}>
+          {matchingEntry ? "Replace permission scheme" : "Add to whitelist"}
+        </button>
       </form>
 
       <div className="staff-table-wrap">

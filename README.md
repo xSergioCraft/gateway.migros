@@ -98,22 +98,10 @@ Access is checked two ways, combined:
 - **By specific username** — an exception list, useful for people who need
   access without necessarily holding a qualifying rank.
 
-If someone matches more than one entry, they get the **highest** level they
-qualify for.
-
-### 6.2 How access works
-
-Access is checked two ways, combined:
-
-- **By Roblox group role** — e.g. add an entry for the role `Corporate` and
-  everyone currently holding that rank in your group gets access. Role is
-  checked live against Roblox each time, so promotions/demotions apply instantly.
-- **By specific username** — an exception list, useful for people who need
-  access without necessarily holding a qualifying rank.
-
 If someone matches more than one entry, their permissions from **all**
 matching entries stack together (a role-based grant and a personal exception
-add up rather than overriding each other).
+add up rather than overriding each other). Adding another scheme for the same
+role or username replaces that existing scheme.
 
 ### 6.3 Permissions (run `schema_permissions.sql` for this)
 
@@ -137,6 +125,7 @@ so nobody loses access).
 | | Host: Shift / Promotional Shift / Event / Training | Lets this person actually create (host) that specific type of session — **on top of** "Access the Sessions section" above, not instead of it |
 | | Host: All session types | Shortcut that covers every type at once |
 | Maintenance | Manage | See and control the Maintenance tab |
+| Notices | Send notices | Send popup notices to everyone, selected roles, selected users, or a combination. Recipients acknowledge each notice with **Okay**. |
 | Whitelist | Manage | Add/remove whitelist entries and their permissions — this is what makes someone able to manage everyone else's access |
 | Logs | View | See the activity log |
 
@@ -145,7 +134,15 @@ Adding a new permission later (for a future feature) is one entry in the
 tab's checkboxes immediately, no migration needed unless a route needs to
 start checking it.
 
-### 6.4 Using it
+### 6.4 Notices migration
+
+Run `schema_notices.sql` in Supabase SQL Editor after the staff and permissions
+migrations. Staff members with Notices → Send notices can send a popup to
+everyone, selected Roblox group roles, selected usernames, or both. Recipients
+see each notice after signing in and it stays open until they press **Okay**;
+their acknowledgment is saved to their account.
+
+### 6.5 Using it
 
 Once your account is on the whitelist, log in on the site — a **"Staff panel"**
 button appears next to your profile icon. Only tabs you have at least one

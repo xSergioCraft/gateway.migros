@@ -9,6 +9,7 @@ import { LoaTab } from "@/components/staff/LoaTab";
 import { LoadingScreenTab } from "@/components/staff/LoadingScreenTab";
 import { LogsTab } from "@/components/staff/LogsTab";
 import { MaintenanceTab } from "@/components/staff/MaintenanceTab";
+import { NoticesTab } from "@/components/staff/NoticesTab";
 import { PostingsTab } from "@/components/staff/PostingsTab";
 import { SessionsTab } from "@/components/staff/SessionsTab";
 import { WhitelistTab } from "@/components/staff/WhitelistTab";
@@ -27,6 +28,7 @@ export function StaffPanel({ staff, onPostingsChanged }) {
     { key: "whitelist", label: "Whitelist", visible: has("whitelist.manage") },
     { key: "loadingscreen", label: "Loading screen", visible: has("loadingscreen.manage") || has("loadingscreen.notes") },
     { key: "maintenance", label: "Maintenance", visible: has("maintenance.manage") },
+    { key: "notices", label: "Notices", visible: has("notices.send") },
     { key: "accounts", label: "Accounts", visible: has("accounts.reset_verification") },
     { key: "logs", label: "Logs", visible: has("logs.view") },
   ];
@@ -59,6 +61,7 @@ export function StaffPanel({ staff, onPostingsChanged }) {
           {tab === "whitelist" && has("whitelist.manage") && <WhitelistTab />}
           {tab === "loadingscreen" && (has("loadingscreen.manage") || has("loadingscreen.notes")) && <LoadingScreenTab />}
           {tab === "maintenance" && has("maintenance.manage") && <MaintenanceTab />}
+          {tab === "notices" && has("notices.send") && <NoticesTab />}
           {tab === "accounts" && has("accounts.reset_verification") && (
             <AccountsTab canReset={has("accounts.reset_verification")} canDelete={has("accounts.reset_verification")} />
           )}
