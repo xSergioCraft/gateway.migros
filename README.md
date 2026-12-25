@@ -1,5 +1,7 @@
 # Migros Corporation — Careers Gateway
 
+This is a private document.
+
 Next.js app: careers listing, multi-section application form, and a real login
 system tied to Roblox identity (username, ID, avatar, group role) with
 application status tracking.
