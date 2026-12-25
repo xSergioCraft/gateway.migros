@@ -28,19 +28,19 @@ body{
   position:fixed;inset:0;z-index:9998;overflow:hidden;pointer-events:none;
 }
 .snowflake{
-  position:absolute;top:0;left:var(--snow-left);width:var(--snow-size);height:var(--snow-size);
-  border-radius:50%;background:rgba(235,247,255,var(--snow-opacity));
-  box-shadow:0 0 4px rgba(255,255,255,.55);pointer-events:none;
-  animation:snowfall var(--snow-duration) linear var(--snow-delay) infinite;
-  will-change:transform;
+  position:absolute;top:-8%;left:var(--snow-left);width:var(--snow-size);height:var(--snow-size);
+  border-radius:50%;background:rgba(255,255,255,var(--snow-opacity));
+  box-shadow:0 0 5px 1px rgba(220,240,255,.65);pointer-events:none;
+  animation:migros-snow-fall var(--snow-duration) linear var(--snow-delay) infinite;
+  will-change:top,left;
 }
-@keyframes snowfall{
-  from{transform:translate3d(0,-8vh,0);}
-  to{transform:translate3d(var(--snow-drift),108vh,0);}
+@keyframes migros-snow-fall{
+  from{top:-8%;left:var(--snow-left);}
+  to{top:108%;left:calc(var(--snow-left) + var(--snow-drift));}
 }
-html[data-motion="reduced"] .snowflake{animation:none;}
+html[data-motion="reduced"] .snowflake{top:var(--snow-top);animation:none;}
 @media (prefers-reduced-motion:reduce){
-  .snowflake{animation:none;}
+  .snowflake{top:var(--snow-top);animation:none;}
 }
 h1,h2,h3,.display{font-family:'Archivo', sans-serif;letter-spacing:-0.01em;}
 .mono{font-family:'IBM Plex Mono', monospace;}
