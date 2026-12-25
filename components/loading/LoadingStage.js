@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/HomeParts";
+import { Snowfall } from "@/components/Snowfall";
 import { MESSAGE_KINDS, colorForPreviewLuminance } from "@/lib/loadingScreen";
 import { runTransition } from "./transitions";
 
@@ -126,7 +127,7 @@ function Background({ bg, reduced, onMediaReady, winterTheme }) {
         />
       )}
       {media && <div className="ls-bg-shade" />}
-      {winterTheme && <div className="ls-snow" aria-hidden="true" />}
+      {winterTheme && <Snowfall className="ls-snow" />}
       <div className="ls-vignette" />
     </div>
   );
