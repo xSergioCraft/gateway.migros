@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useCountdown } from "./shared";
 import SettingsModal from "./SettingsModal";
 import { Icon, BrandMark } from "./HomeParts";
+import { NoticePopup } from "./NoticePopup";
 import { DEFAULT_SETTINGS, normalizeSettings } from "@/lib/userSettings";
 
 // Paths that require staff permissions. If the user logs out while on one of
@@ -48,6 +49,9 @@ export function SiteProvider({ children, overlay = null }) {
   const [registerPassword, setRegisterPassword] = useState("");
 
   const [maintenance, setMaintenance] = useState(null);
+  const [notices, setNotices] = useState([]);
+  const [noticeAckBusy, setNoticeAckBusy] = useState(false);
+  const [noticeAckError, setNoticeAckError] = useState("");
 
   const [settings, setSettings] = useState(DEFAULT_SETTINGS);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -66,8 +70,17 @@ export function SiteProvider({ children, overlay = null }) {
         const sRes = await fetch("/api/staff/me");
         const sData = await sRes.json();
         setStaff(sData.staff);
+        const noticesRes = await fetch("/api/notices");
+        const noticesData = await noticesRes.json();
+        if (noticesRes.ok) {
+          setNotices(noticesData.notices || []);
+        } else {
+          console.error("Couldn't load notices", noticesData.error);
+          setNotices([]);
+        }
       } else {
         setStaff(null);
+        setNotices([]);
       }
       return data.user;
     } finally {
@@ -269,6 +282,7 @@ export function SiteProvider({ children, overlay = null }) {
     await fetch("/api/auth/logout", { method: "POST" });
     setAuthUser(null);
     setStaff(null);
+    setNotices([]);
     setProfileOpen(false);
     setPasswordChangeRequired(false);
     setPasswordChangeUsername("");
@@ -280,6 +294,26 @@ export function SiteProvider({ children, overlay = null }) {
       router.replace("/");
     } else {
       router.refresh();
+    }
+  }
+
+  async function acknowledgeNotice() {
+    const notice = notices[0];
+    if (!notice || noticeAckBusy) return;
+    setNoticeAckBusy(true);
+    setNoticeAckError("");
+    try {
+      const res = await fetch(`/api/notices/${notice.id}/ack`, { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) {
+        setNoticeAckError(data.error || "Couldn't save your acknowledgment. Please try again.");
+        return;
+      }
+      setNotices((current) => current.filter((item) => item.id !== notice.id));
+    } catch {
+      setNoticeAckError("Couldn't save your acknowledgment. Please try again.");
+    } finally {
+      setNoticeAckBusy(false);
     }
   }
 
@@ -344,6 +378,15 @@ export function SiteProvider({ children, overlay = null }) {
           saveState={saveState}
           authUser={authUser}
           onClose={() => setSettingsOpen(false)}
+        />
+      )}
+
+      {authUser && (
+        <NoticePopup
+          notice={notices[0]}
+          onAcknowledge={acknowledgeNotice}
+          busy={noticeAckBusy}
+          error={noticeAckError}
         />
       )}
 

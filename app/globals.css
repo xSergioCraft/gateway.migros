@@ -513,6 +513,14 @@ html[data-motion="reduced"] *::after{transition:none !important;animation:none !
   width:100%;border:1px solid var(--line);border-radius:8px;padding:9px 11px;
   font-size:13px;font-family:inherit;background:var(--card-alt);color:var(--ink);
 }
+.field-sm textarea{
+  width:100%;min-height:88px;border:1px solid var(--line);border-radius:8px;padding:9px 11px;
+  font-size:13px;font-family:inherit;background:var(--card-alt);color:var(--ink);resize:vertical;
+}
+.field-sm textarea:focus{outline:none;border-color:var(--navy);background:var(--card);}
+.notice-overlay{z-index:110;}
+.notice-modal{max-width:520px;}
+.notice-message{white-space:pre-wrap;line-height:1.6;margin:0 0 20px;}
 
 .theme-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
 .theme-card{
