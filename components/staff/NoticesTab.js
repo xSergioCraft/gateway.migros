@@ -1,27 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 export function NoticesTab() {
-  const [notices, setNotices] = useState(null);
   const [audience, setAudience] = useState("everyone");
   const [title, setTitle] = useState("");
   const [message, setMessage] = useState("");
   const [roles, setRoles] = useState("");
   const [usernames, setUsernames] = useState("");
   const [saving, setSaving] = useState(false);
-
-  useEffect(() => { load(); }, []);
-
-  async function load() {
-    const res = await fetch("/api/staff/notices");
-    const data = await res.json();
-    if (!res.ok) {
-      alert("Couldn't load notices: " + (data.error || "unknown error"));
-      return;
-    }
-    setNotices(data.notices || []);
-  }
 
   async function send(e) {
     e.preventDefault();
@@ -47,7 +34,7 @@ export function NoticesTab() {
       setMessage("");
       setRoles("");
       setUsernames("");
-      await load();
+      alert("Notice sent.");
     } finally {
       setSaving(false);
     }
@@ -55,7 +42,7 @@ export function NoticesTab() {
 
   return (
     <div>
-      <form onSubmit={send} style={{ marginBottom: 24 }}>
+      <form onSubmit={send}>
         <div className="posting-grid" style={{ marginBottom: 14 }}>
           <div className="field-sm">
             <label htmlFor="notice-audience">Send to</label>
@@ -93,25 +80,6 @@ export function NoticesTab() {
         </button>
       </form>
 
-      <h3>Sent notices</h3>
-      {notices === null ? <p className="auth-hint">Loading...</p> : notices.length === 0 ? (
-        <p className="auth-hint">No notices have been sent yet.</p>
-      ) : (
-        <div className="staff-table-wrap">
-          <table className="staff-table">
-            <thead><tr><th>Title</th><th>Audience</th><th>Sent</th></tr></thead>
-            <tbody>
-              {notices.map((notice) => (
-                <tr key={notice.id}>
-                  <td>{notice.title}</td>
-                  <td>{notice.audienceLabel}</td>
-                  <td>{new Date(notice.created_at).toLocaleString()}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
     </div>
   );
 }
