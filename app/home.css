@@ -621,3 +621,7 @@ body:has(.mh-subpage) {
     overflow-wrap: anywhere;
   }
 }
+
+/* Application questions are regular weight unless marked bold in the Forms tab. */
+.careers-subpage.apply-wrap .field label { font-weight: 400; }
+.careers-subpage.apply-wrap .field label strong { font-weight: 700; }
