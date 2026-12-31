@@ -74,7 +74,6 @@ export async function GET(req) {
       role: role || "Not in group",
       applications: applications || [],
       loaRequests: loaRequests || [],
-      discordUserId: user.discord_user_id || "",
       settings: normalizeSettings(user.settings),
     },
   });

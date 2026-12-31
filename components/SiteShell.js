@@ -600,8 +600,6 @@ function ProfilePanel({
             )}
           </div>
 
-          <DiscordLinkField initial={authUser.discordUserId} />
-
           <button className="btn btn-amber btn-block btn-sm" style={{ marginTop: 16 }} onClick={openSettings}>
             ⚙ Settings
           </button>
@@ -668,58 +666,6 @@ function ProfilePanel({
           </form>
         )}
       </div>
-    </div>
-  );
-}
-
-function DiscordLinkField({ initial }) {
-  const [value, setValue] = useState(initial || "");
-  const [status, setStatus] = useState(""); // "", "saving", "saved", "error"
-  const [error, setError] = useState("");
-
-  async function save() {
-    setStatus("saving");
-    setError("");
-    try {
-      const res = await fetch("/api/account/discord-id", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ discordUserId: value.trim() }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        setError(data.error || "Couldn't save.");
-        setStatus("error");
-        return;
-      }
-      setStatus("saved");
-    } catch {
-      setStatus("error");
-      setError("Network error.");
-    }
-  }
-
-  return (
-    <div className="app-list">
-      <h4>Discord notifications</h4>
-      <p className="auth-hint" style={{ marginTop: -2 }}>
-        Add your Discord User ID to get DM'd when a session you signed up for starts, ends, gets cancelled, or
-        rescheduled. In Discord: Settings → Advanced → enable Developer Mode, then right-click your own profile →
-        Copy User ID.
-      </p>
-      <div style={{ display: "flex", gap: 8 }}>
-        <input
-          style={{ flex: 1 }}
-          placeholder="e.g. 123456789012345678"
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-        />
-        <button className="btn btn-ghost btn-sm" onClick={save} disabled={status === "saving"}>
-          {status === "saving" ? "Saving..." : "Save"}
-        </button>
-      </div>
-      {status === "saved" && <p className="auth-hint" style={{ color: "var(--teal)" }}>Saved.</p>}
-      {status === "error" && <div className="auth-error">{error}</div>}
     </div>
   );
 }

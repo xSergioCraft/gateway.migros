@@ -5,17 +5,7 @@ import { DEFAULT_SETTINGS } from "@/lib/userSettings";
 
 const TABS = [
   { id: "schedule", label: "Schedule" },
-  { id: "notifications", label: "Notifications" },
   { id: "gateway", label: "Gateway" },
-];
-
-const NOTIFY_ROWS = [
-  { key: "sessionStart", label: "Session starts", hint: "A session you signed up for is starting." },
-  { key: "sessionEnd", label: "Session ends", hint: "A session you joined has finished." },
-  { key: "sessionChanges", label: "Cancellations & changes", hint: "Cancelled, delayed or rescheduled sessions." },
-  { key: "rsvpConfirmation", label: "Sign-up confirmations", hint: "A DM when you sign up for a session." },
-  { key: "applicationUpdates", label: "Application decisions", hint: "Accepted or rejected applications." },
-  { key: "loaUpdates", label: "LOA decisions", hint: "Approved or rejected leave requests." },
 ];
 
 function Switch({ checked, onChange, label, hint }) {
@@ -59,8 +49,6 @@ export default function SettingsModal({ settings, updateSettings, saveState, onC
     }
   }, []);
   const browserTz = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone, []);
-
-  const setNotify = (key, value) => updateSettings({ notify: { [key]: value } });
 
   return (
     <div className="settings-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
@@ -108,19 +96,6 @@ export default function SettingsModal({ settings, updateSettings, saveState, onC
                 checked={settings.hidePastSessions}
                 onChange={(v) => updateSettings({ hidePastSessions: v })}
               />
-            </>
-          )}
-
-          {tab === "notifications" && (
-            <>
-              <p className="auth-hint">
-                {authUser.discordUserId
-                  ? "Choose which Discord DMs you want to receive."
-                  : "Link your Discord User ID in your account panel first — these toggles only apply to Discord DMs."}
-              </p>
-              {NOTIFY_ROWS.map((r) => (
-                <Switch key={r.key} label={r.label} hint={r.hint} checked={settings.notify[r.key]} onChange={(v) => setNotify(r.key, v)} />
-              ))}
             </>
           )}
 

@@ -2,8 +2,6 @@ import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { verifySession, SESSION_COOKIE } from "@/lib/jwt";
 import { getGroupRole } from "@/lib/roblox";
-import { enqueueChannelNotification } from "@/lib/notify";
-import { buildLoaChannelMessage } from "@/lib/messageTemplates";
 import { logAudit } from "@/lib/audit";
 import { getStaffPermissions, hasPermission } from "@/lib/permissions";
 import { LOA_MAX_DURATION_DAYS, LOA_COOLDOWN_DAYS } from "@/lib/loaPolicy";
@@ -96,12 +94,6 @@ export async function POST(req) {
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-
-  await enqueueChannelNotification(
-    supabase,
-    process.env.LOA_DISCORD_CHANNEL_ID,
-    buildLoaChannelMessage({ username: user.roblox_username, rank, startDate, endDate, reason: reason.trim() })
-  );
 
   await logAudit(supabase, {
     actorUsername: user.roblox_username,

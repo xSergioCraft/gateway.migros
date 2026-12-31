@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabase } from "@/lib/supabase";
 import { verifySession, SESSION_COOKIE } from "@/lib/jwt";
-import { enqueueNotification } from "@/lib/notify";
 
 export const dynamic = "force-dynamic";
 
@@ -46,17 +45,6 @@ export async function POST(req, { params }) {
   });
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-
-  const { data: user } = await supabase.from("users").select("discord_user_id").eq("id", userId).maybeSingle();
-  if (user?.discord_user_id) {
-    const when = new Date(session.starts_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
-    await enqueueNotification(
-      supabase,
-      user.discord_user_id,
-      `✅ You're signed up for **${session.title}** (${when}). We'll DM you when it starts, ends, gets cancelled, or gets rescheduled.`,
-      "rsvpConfirmation"
-    );
-  }
 
   return NextResponse.json({ joined: true });
 }

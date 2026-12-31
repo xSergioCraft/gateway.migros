@@ -64,7 +64,7 @@ export function LoaPage({ staff }) {
             <div className="confirm-box" style={{ padding: "10px 0" }}>
               <div className="stamp">✓</div>
               <h3>Request submitted</h3>
-              <p>Staff have been notified. You'll get a DM (if you've linked Discord) once it's reviewed, and you can always check the status from your profile.</p>
+              <p>Staff have been notified. You can always check the status from your profile.</p>
             </div>
           ) : (
             <form onSubmit={submit}>

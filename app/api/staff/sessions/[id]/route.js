@@ -3,7 +3,6 @@ import { supabase } from "@/lib/supabase";
 import { getStaffContext } from "@/lib/staffAuth";
 import { hasPermission, canEditSession, canHostSessionType } from "@/lib/permissions";
 import { logAudit } from "@/lib/audit";
-import { enqueueForSessionSubscribers } from "@/lib/notify";
 import { sessionDuration, startsOnFullHour } from "@/lib/sessionRules";
 
 export const dynamic = "force-dynamic";
@@ -96,35 +95,6 @@ export async function PATCH(req, { params }) {
     .single();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-
-  if (action === "session_cancelled" && before && !before.cancelled) {
-    await enqueueForSessionSubscribers(
-      supabase,
-      params.id,
-      `❌ **${data.title}** has been cancelled. Sorry for the short notice!`,
-      "sessionChanges"
-    );
-  } else if (action === "session_status_overridden" && body.status === "delayed" && before?.status_override !== "delayed") {
-    await enqueueForSessionSubscribers(
-      supabase,
-      params.id,
-      `⏳ **${data.title}** has been delayed. We'll update you once we have a new time.`,
-      "sessionChanges"
-    );
-  } else if (
-    action === "session_edited" &&
-    before &&
-    updates.starts_at &&
-    new Date(updates.starts_at).getTime() !== new Date(before.starts_at).getTime()
-  ) {
-    const when = new Date(data.starts_at).toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
-    await enqueueForSessionSubscribers(
-      supabase,
-      params.id,
-      `⏰ **${data.title}** has been rescheduled. New time: ${when}.`,
-      "sessionChanges"
-    );
-  }
 
   await logAudit(supabase, {
     actorUsername: ctx.username,

@@ -3,8 +3,6 @@ import { supabase } from "@/lib/supabase";
 import { getStaffContext } from "@/lib/staffAuth";
 import { logAudit } from "@/lib/audit";
 import { hasPermission } from "@/lib/permissions";
-import { enqueueNotification } from "@/lib/notify";
-import { buildLoaDecisionMessage } from "@/lib/messageTemplates";
 
 export async function PATCH(req, { params }) {
   const ctx = await getStaffContext(req);
@@ -28,15 +26,10 @@ export async function PATCH(req, { params }) {
     .from("loa_requests")
     .update(updates)
     .eq("id", params.id)
-    .select("*, users(discord_user_id)")
+    .select("*")
     .maybeSingle();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-
-  if ((status === "accepted" || status === "rejected") && loa?.users?.discord_user_id) {
-    const message = buildLoaDecisionMessage(status, { startDate: loa.start_date, endDate: loa.end_date, note });
-    await enqueueNotification(supabase, loa.users.discord_user_id, message, "loaUpdates");
-  }
 
   await logAudit(supabase, {
     actorUsername: ctx.username,
