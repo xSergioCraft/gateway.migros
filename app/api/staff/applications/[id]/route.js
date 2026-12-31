@@ -3,8 +3,6 @@ import { supabase } from "@/lib/supabase";
 import { getStaffContext } from "@/lib/staffAuth";
 import { logAudit } from "@/lib/audit";
 import { canDecideApplications, canDeleteApplications } from "@/lib/permissions";
-import { enqueueNotification } from "@/lib/notify";
-import { buildDecisionMessage } from "@/lib/messageTemplates";
 
 export async function PATCH(req, { params }) {
   const ctx = await getStaffContext(req);
@@ -32,21 +30,10 @@ export async function PATCH(req, { params }) {
     .from("applications")
     .update(updates)
     .eq("id", params.id)
-    .select("*, users(discord_user_id)")
+    .select("*")
     .maybeSingle();
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
-
-  if ((status === "accepted" || status === "rejected") && application?.users?.discord_user_id) {
-    const { data: posting } = await supabase
-      .from("job_postings")
-      .select("title")
-      .eq("slug", application.job_slug)
-      .maybeSingle();
-
-    const message = buildDecisionMessage(status, { title: posting?.title, note });
-    await enqueueNotification(supabase, application.users.discord_user_id, message, "applicationUpdates");
-  }
 
   await logAudit(supabase, {
     actorUsername: ctx.username,
