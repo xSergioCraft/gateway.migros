@@ -118,7 +118,7 @@ export function SiteProvider({ children, overlay = null }) {
   // Optimistic update: the UI changes immediately, then the change is saved to the account.
   async function updateSettings(patch) {
     const previous = settings;
-    setSettings((s) => normalizeSettings({ ...patch, notify: { ...s.notify, ...(patch.notify || {}) } }, s));
+    setSettings((s) => normalizeSettings(patch, s));
     setSaveState("saving");
     try {
       const res = await fetch("/api/account/settings", {
