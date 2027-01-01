@@ -602,3 +602,20 @@ html[data-theme="dark"] .switch:checked{background:#fff;}
 html[data-theme="dark"] .switch:checked::after{background:#000;}
 .switch:checked::after{transform:translateX(18px);}
 .switch:focus-visible{outline:2px solid var(--ink);outline-offset:2px;}
+/* Legal pages and cookie notice */
+.legal-page{max-width:760px;margin-inline:auto;padding:40px 16px 56px;line-height:1.65;}
+.legal-page h2{font-size:18px;margin:28px 0 8px;}
+.legal-page nav{display:flex;flex-wrap:wrap;gap:16px;margin-top:36px;}
+.legal-table{overflow-x:auto;margin-bottom:18px;}
+.legal-table table{border-collapse:collapse;width:100%;font-size:13px;}
+.legal-table th,.legal-table td{text-align:left;padding:8px;border-bottom:1px solid var(--line);}
+.cookie-box{background:#1d120a;color:#f8eee4;border:1px solid #3b2819;border-radius:12px;padding:18px;font-size:13px;line-height:1.55;}
+.cookie-box p{margin:0 0 12px;}
+.cookie-box a{color:#ff8a2b;text-decoration:underline;}
+.cookie-banner{position:fixed;z-index:9000;left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));width:min(380px,calc(100% - 32px));}
+.cookie-dialog{margin:auto;width:min(480px,calc(100% - 32px));max-height:85vh;overflow:auto;}
+.cookie-dialog::backdrop{background:rgba(0,0,0,.6);}
+.cookie-dialog h2{margin:0 0 10px;font-size:18px;}
+.cookie-dialog li{margin-bottom:6px;overflow-wrap:anywhere;}
+.cookie-btn{font:inherit;cursor:pointer;padding:8px 14px;margin-right:8px;border-radius:8px;border:1px solid #ff8a2b;background:#1d120a;color:#f8eee4;}
+.cookie-btn.primary{background:#ff8a2b;color:#130b06;}

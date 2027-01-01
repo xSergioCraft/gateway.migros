@@ -2,6 +2,7 @@ import "./globals.css";
 import "./home.css";
 import "./loading.css";
 import { SiteProvider } from "@/components/SiteShell";
+import CookieNotice from "@/components/CookieNotice";
 import { Snowfall } from "@/components/Snowfall";
 import LoadingScreen from "@/components/loading/LoadingScreen";
 import { getLoadingScreenConfig } from "@/lib/loadingScreenServer";
@@ -64,6 +65,7 @@ export default async function RootLayout({ children }) {
       </head>
       <body>
         <SiteProvider overlay={ls.enabled ? <LoadingScreen config={ls} /> : null}>{children}</SiteProvider>
+        <CookieNotice />
         {ls.winterTheme && <Snowfall className="site-winter-overlay" />}
       </body>
     </html>

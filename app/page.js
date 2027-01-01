@@ -1,5 +1,6 @@
 "use client";
 
+import { LEGAL_LINKS } from "@/lib/legal";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useSite } from "@/components/SiteShell";
@@ -308,6 +309,14 @@ export default function HomePage() {
               <li><Link href="/schedule">Sessions</Link></li>
               <li><Link href="/careers">Careers</Link></li>
               <li><a href="#departments">Departments</a></li>
+            </ul>
+          </nav>
+          <nav className="mh-foot-col" aria-label="Legal">
+            <h4>Legal</h4>
+            <ul>
+              {LEGAL_LINKS.map((l) => (
+                <li key={l.slug}><Link href={`/legal/${l.slug}`}>{l.title}</Link></li>
+              ))}
             </ul>
           </nav>
         </div>

@@ -157,7 +157,7 @@
 
 /* ---------- Footer ---------- */
 .mh-footer { border-top: 1px solid var(--mh-line); background: var(--mh-bg); color: var(--mh-muted); }
-.mh-foot-grid { display: grid; grid-template-columns: 1.6fr 1fr; gap: 32px; padding-block: 44px 40px; }
+.mh-foot-grid { display: grid; grid-template-columns: 1.6fr 1fr 1fr; gap: 32px; padding-block: 44px 40px; }
 .mh-foot-grid p { color: var(--mh-muted); font-size: 13px; max-width: 34ch; margin: 14px 0 0; }
 .mh-foot-col h4 { margin: 0 0 14px; font-size: 10.5px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--mh-muted); font-weight: 600; }
 .mh-foot-col ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; font-size: 13px; }
@@ -179,7 +179,8 @@
   .mh-feature-card { grid-template-columns: 1fr; }
   .mh-game { border-left: 0; border-top: 1px solid var(--mh-line); }
   .mh-dept-grid { grid-template-columns: repeat(2, 1fr); }
-  .mh-foot-grid { grid-template-columns: 1fr; }
+  .mh-foot-grid { grid-template-columns: 1fr 1fr; }
+  .mh-foot-grid > :first-child { grid-column: 1 / -1; }
 }
 @media (max-width: 520px) {
   .mh-quick-grid { grid-template-columns: 1fr; }
