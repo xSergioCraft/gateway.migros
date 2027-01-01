@@ -75,14 +75,23 @@
 }
 
 .careers-age-field {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
   width: 100%;
   margin-bottom: 26px;
 }
 
+.careers-age-checkbox {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  margin-top: 2px;
+  cursor: pointer;
+  accent-color: var(--navy);
+}
+
 .careers-age-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
   font-size: 15px;
   line-height: 1.6;
   color: var(--ink);
@@ -90,14 +99,6 @@
   margin: 0;
   cursor: pointer;
   user-select: none;
-}
-
-.careers-age-checkbox {
-  width: 20px;
-  height: 20px;
-  flex-shrink: 0;
-  cursor: pointer;
-  accent-color: var(--navy);
 }
 
 .careers-age-label .age-hint {
