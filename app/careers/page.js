@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, Fragment } from "react";
+import Link from "next/link";
 import { useSite } from "@/components/SiteShell";
 import { RichText, useCountdown, questionsToPages } from "@/components/shared";
 import { isUpcoming } from "@/lib/postings";
@@ -293,14 +294,74 @@ function Confirm({ image }) {
 }
 
 export default function Page() {
-  const { authUser, openProfile, fetchMe } = useSite();
-  const [view, setView] = useState("landing"); // landing | apply
+  const { authUser, openProfile, fetchMe, settings, updateSettings } = useSite();
+  const [view, setView] = useState("landing"); // landing | age-gate | apply
+  const [ageConfirmed, setAgeConfirmed] = useState(false);
   const [postings, setPostings] = useState([]);
   const [selectedSlug, setSelectedSlug] = useState(null);
   const [posting, setPosting] = useState(null);
   const [blacklisted, setBlacklisted] = useState(false);
   const [section, setSection] = useState(0);
   const [answers, setAnswers] = useState({});
+
+  if (!authUser) {
+    return (
+      <div className="mh-subpage careers-subpage">
+        <div className="hero">
+          <h1>Careers</h1>
+          <p>Join the Migros Corporation Staff Team.</p>
+        </div>
+        <div className="auth-required">
+          <p className="auth-hint">You need to sign in to view open positions and apply.</p>
+          <button className="btn btn-amber btn-block" onClick={openProfile}>Sign in or create an account</button>
+          <Link href="/" className="btn btn-ghost btn-block" style={{ marginTop: 10 }}>Return home</Link>
+        </div>
+      </div>
+    );
+  }
+
+  if (!settings?.acknowledgedAge) {
+    async function acknowledgeAge() {
+      try {
+        await updateSettings({ acknowledgedAge: true });
+        setView("landing");
+      } catch {
+        alert("Couldn't save your confirmation. Please try again.");
+      }
+    }
+
+    return (
+      <div className="mh-subpage careers-subpage">
+        <div className="form-card">
+          <div className="form-card-head">
+            <h2>Age Confirmation</h2>
+            <p>Before viewing careers, please confirm you meet Discord's minimum age requirement.</p>
+          </div>
+          <div className="form-card-body">
+            <div className="field-sm" style={{ marginBottom: 18 }}>
+              <label style={{ display: "flex", alignItems: "start", gap: 10, fontWeight: 400 }}>
+                <input
+                  type="checkbox"
+                  checked={ageConfirmed}
+                  onChange={(e) => setAgeConfirmed(e.target.checked)}
+                  style={{ marginTop: 3 }}
+                />
+                <span>
+                  I confirm I am at least 13 years old.<br />
+                  <span className="hint" style={{ fontWeight: 400, fontSize: "0.9em", color: "var(--muted)" }}>
+                    Discord's Terms of Service require users to be at least 13 years old. You must be 13+ to apply for staff positions at Migros Corporation.
+                  </span>
+                </span>
+              </label>
+            </div>
+            <button className="btn btn-primary btn-block" disabled={!ageConfirmed} onClick={acknowledgeAge}>
+              I understand & continue
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   useEffect(() => { fetchPostings(); }, []);
 
