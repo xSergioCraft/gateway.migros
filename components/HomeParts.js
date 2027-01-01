@@ -3,6 +3,11 @@
 
 const PATHS = {
   arrow: <path d="M5 12h14M12 5l7 7-7 7" />,
+  shield: (<><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" /><path d="m9 12 2 2 4-4" /></>),
+  users: (<><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /><circle cx="9" cy="7" r="4" /><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" /></>),
+  building: (<><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M9 21V9h6v12M7 7h.01M12 7h.01M17 7h.01M7 12h.01M17 12h.01M7 16h.01M17 16h.01" /></>),
+  code: (<><path d="m16 18 6-6-6-6M8 6l-6 6 6 6" /></>),
+  crown: (<><path d="m2 5 5 5 5-7 5 7 5-5-2 12H4Z" /><path d="M4 17h16" /></>),
   down: <path d="m6 9 6 6 6-6" />,
   menu: <path d="M4 6h16M4 12h16M4 18h16" />,
   clock: (<><circle cx="12" cy="12" r="10" /><path d="M12 6v6l4 2" /></>),
