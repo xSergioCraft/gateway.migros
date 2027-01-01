@@ -305,62 +305,7 @@ export default function Page() {
   const [section, setSection] = useState(0);
   const [answers, setAnswers] = useState({});
 
-  if (!authUser) {
-    return (
-      <div className="mh-subpage careers-subpage">
-        <div className="careers-auth-wrap">
-          <div className="hero">
-            <h1>Careers</h1>
-            <p>Join the Migros Corporation Staff Team.</p>
-          </div>
-          <div className="careers-auth-nav">
-            <p className="auth-hint">You need to sign in to view open positions and apply.</p>
-            <button className="btn btn-amber btn-block" onClick={openProfile}>Sign in or create an account</button>
-            <Link href="/" className="btn btn-ghost btn-block">Return home</Link>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (!settings?.acknowledgedAge) {
-    async function acknowledgeAge() {
-      try {
-        await updateSettings({ acknowledgedAge: true });
-        setView("landing");
-      } catch {
-        alert("Couldn't save your confirmation. Please try again.");
-      }
-    }
-
-    return (
-      <div className="mh-subpage careers-subpage">
-        <div className="careers-age-wrap">
-          <div className="careers-age-badge">13+</div>
-          <h2>Age Confirmation</h2>
-          <p>Before viewing careers, please confirm you meet Discord's minimum age requirement.</p>
-          <div className="careers-age-field">
-            <label className="careers-age-label">I confirm I am at least 13 years old.</label>
-            <input
-              type="checkbox"
-              className="careers-age-checkbox"
-              checked={ageConfirmed}
-              onChange={(e) => setAgeConfirmed(e.target.checked)}
-            />
-          </div>
-          <span className="age-hint">
-            Discord's Terms of Service require users to be at least 13 years old. You must be 13+ to apply for staff positions at Migros Corporation.
-          </span>
-          <div className="careers-age-actions">
-            <button className="btn btn-primary btn-block" disabled={!ageConfirmed} onClick={acknowledgeAge}>
-              I understand & continue
-            </button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
+  // Hooks must run in the same order on every render - put them before any early returns.
   useEffect(() => { fetchPostings(); }, []);
 
   async function fetchPostings() {
@@ -398,6 +343,62 @@ export default function Page() {
     const totalSections = questionsToPages(posting.questions || []).length;
     setSection(totalSections + 1);
     await fetchMe();
+  }
+
+  async function acknowledgeAge() {
+    try {
+      await updateSettings({ acknowledgedAge: true });
+      setView("landing");
+    } catch {
+      alert("Couldn't save your confirmation. Please try again.");
+    }
+  }
+
+  if (!authUser) {
+    return (
+      <div className="mh-subpage careers-subpage">
+        <div className="careers-auth-wrap">
+          <div className="hero">
+            <h1>Careers</h1>
+            <p>Join the Migros Corporation Staff Team.</p>
+          </div>
+          <div className="careers-auth-nav">
+            <p className="auth-hint">You need to sign in to view open positions and apply.</p>
+            <button className="btn btn-amber btn-block" onClick={openProfile}>Sign in or create an account</button>
+            <Link href="/" className="btn btn-ghost btn-block">Return home</Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!settings?.acknowledgedAge) {
+    return (
+      <div className="mh-subpage careers-subpage">
+        <div className="careers-age-wrap">
+          <div className="careers-age-badge">13+</div>
+          <h2>Age Confirmation</h2>
+          <p>Before viewing careers, please confirm you meet Discord's minimum age requirement.</p>
+          <div className="careers-age-field">
+            <label className="careers-age-label">I confirm I am at least 13 years old.</label>
+            <input
+              type="checkbox"
+              className="careers-age-checkbox"
+              checked={ageConfirmed}
+              onChange={(e) => setAgeConfirmed(e.target.checked)}
+            />
+          </div>
+          <span className="age-hint">
+            Discord's Terms of Service require users to be at least 13 years old. You must be 13+ to apply for staff positions at Migros Corporation.
+          </span>
+          <div className="careers-age-actions">
+            <button className="btn btn-primary btn-block" disabled={!ageConfirmed} onClick={acknowledgeAge}>
+              I understand & continue
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   return (
