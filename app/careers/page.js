@@ -346,13 +346,11 @@ export default function Page() {
               checked={ageConfirmed}
               onChange={(e) => setAgeConfirmed(e.target.checked)}
             />
-            <label className="careers-age-label">
-              I confirm I am at least 13 years old.
-              <span className="age-hint">
-                Discord's Terms of Service require users to be at least 13 years old. You must be 13+ to apply for staff positions at Migros Corporation.
-              </span>
-            </label>
+            <label className="careers-age-label">I confirm I am at least 13 years old.</label>
           </div>
+          <span className="age-hint">
+            Discord's Terms of Service require users to be at least 13 years old. You must be 13+ to apply for staff positions at Migros Corporation.
+          </span>
           <div className="careers-age-actions">
             <button className="btn btn-primary btn-block" disabled={!ageConfirmed} onClick={acknowledgeAge}>
               I understand & continue
