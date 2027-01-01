@@ -76,7 +76,7 @@
 
 .careers-age-field {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
   width: 100%;
   margin-bottom: 26px;
@@ -85,7 +85,7 @@
 .careers-age-checkbox {
   width: 20px;
   height: 20px;
-  margin-top: 4px;
+  flex-shrink: 0;
   cursor: pointer;
   accent-color: var(--navy);
 }
