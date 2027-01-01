@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useSite } from "@/components/SiteShell";
 import { RichText, useCountdown, questionsToPages } from "@/components/shared";
 import { isUpcoming } from "@/lib/postings";
+import "./page.css";
 
 function Landing({ postings, onApply }) {
   // Re-check every second so the badge appears as soon as a scheduled form opens.
@@ -307,14 +308,16 @@ export default function Page() {
   if (!authUser) {
     return (
       <div className="mh-subpage careers-subpage">
-        <div className="hero">
-          <h1>Careers</h1>
-          <p>Join the Migros Corporation Staff Team.</p>
-        </div>
-        <div className="auth-required">
-          <p className="auth-hint">You need to sign in to view open positions and apply.</p>
-          <button className="btn btn-amber btn-block" onClick={openProfile}>Sign in or create an account</button>
-          <Link href="/" className="btn btn-ghost btn-block" style={{ marginTop: 10 }}>Return home</Link>
+        <div className="careers-auth-wrap">
+          <div className="hero">
+            <h1>Careers</h1>
+            <p>Join the Migros Corporation Staff Team.</p>
+          </div>
+          <div className="careers-auth-nav">
+            <p className="auth-hint">You need to sign in to view open positions and apply.</p>
+            <button className="btn btn-amber btn-block" onClick={openProfile}>Sign in or create an account</button>
+            <Link href="/" className="btn btn-ghost btn-block">Return home</Link>
+          </div>
         </div>
       </div>
     );
@@ -332,28 +335,25 @@ export default function Page() {
 
     return (
       <div className="mh-subpage careers-subpage">
-        <div className="form-card">
-          <div className="form-card-head">
-            <h2>Age Confirmation</h2>
-            <p>Before viewing careers, please confirm you meet Discord's minimum age requirement.</p>
+        <div className="careers-age-wrap">
+          <div className="careers-age-badge">13+</div>
+          <h2>Age Confirmation</h2>
+          <p>Before viewing careers, please confirm you meet Discord's minimum age requirement.</p>
+          <div className="careers-age-field">
+            <input
+              type="checkbox"
+              className="careers-age-checkbox"
+              checked={ageConfirmed}
+              onChange={(e) => setAgeConfirmed(e.target.checked)}
+            />
+            <label className="careers-age-label">
+              I confirm I am at least 13 years old.
+              <span className="age-hint">
+                Discord's Terms of Service require users to be at least 13 years old. You must be 13+ to apply for staff positions at Migros Corporation.
+              </span>
+            </label>
           </div>
-          <div className="form-card-body">
-            <div className="field-sm" style={{ marginBottom: 18 }}>
-              <label style={{ display: "flex", alignItems: "start", gap: 10, fontWeight: 400 }}>
-                <input
-                  type="checkbox"
-                  checked={ageConfirmed}
-                  onChange={(e) => setAgeConfirmed(e.target.checked)}
-                  style={{ marginTop: 3 }}
-                />
-                <span>
-                  I confirm I am at least 13 years old.<br />
-                  <span className="hint" style={{ fontWeight: 400, fontSize: "0.9em", color: "var(--muted)" }}>
-                    Discord's Terms of Service require users to be at least 13 years old. You must be 13+ to apply for staff positions at Migros Corporation.
-                  </span>
-                </span>
-              </label>
-            </div>
+          <div className="careers-age-actions">
             <button className="btn btn-primary btn-block" disabled={!ageConfirmed} onClick={acknowledgeAge}>
               I understand & continue
             </button>
