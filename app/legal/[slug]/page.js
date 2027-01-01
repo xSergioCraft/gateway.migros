@@ -13,7 +13,7 @@ export default function LegalPage({ params }) {
   return (
     <main className="legal-page">
       <h1>{page.title}</h1>
-      <p>Last updated: [PENDIENTE DE CONFIRMAR]</p>
+      <p>Last updated: 01.01.2027</p>
       {page.sections.map(([heading, paragraphs]) => (
         <section key={heading}>
           <h2>{heading}</h2>
