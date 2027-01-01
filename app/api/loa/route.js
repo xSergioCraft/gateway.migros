@@ -40,7 +40,7 @@ export async function POST(req) {
   const durationDays = Math.round((end - start) / DAY_MS) + 1;
   if (durationDays > LOA_MAX_DURATION_DAYS) {
     return NextResponse.json(
-      { error: `A single LOA can be at most ${LOA_MAX_DURATION_DAYS} days. Longer breaks should be discussed with Human Resources directly.` },
+      { error: `A single LOA can be at most ${LOA_MAX_DURATION_DAYS} days. Longer breaks should be discussed with the Operations department directly.` },
       { status: 400 }
     );
   }
