@@ -340,13 +340,13 @@ export default function Page() {
           <h2>Age Confirmation</h2>
           <p>Before viewing careers, please confirm you meet Discord's minimum age requirement.</p>
           <div className="careers-age-field">
+            <label className="careers-age-label">I confirm I am at least 13 years old.</label>
             <input
               type="checkbox"
               className="careers-age-checkbox"
               checked={ageConfirmed}
               onChange={(e) => setAgeConfirmed(e.target.checked)}
             />
-            <label className="careers-age-label">I confirm I am at least 13 years old.</label>
           </div>
           <span className="age-hint">
             Discord's Terms of Service require users to be at least 13 years old. You must be 13+ to apply for staff positions at Migros Corporation.
