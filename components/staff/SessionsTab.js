@@ -5,6 +5,9 @@ import { HostRow, TYPE_COLOR, TYPE_LABEL } from "@/components/shared";
 import { defaultSessionDuration, hasCustomSessionDuration } from "@/lib/sessionRules";
 
 const WEEKDAY_LABELS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+// The sessions guides message on Discord.
+const SESSION_GUIDES_URL = "https://discord.com/channels/1511074555966521424/1545038095756304454/1588600117907300563";
+
 const HOUR_OPTIONS = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, "0"));
 
 function startOfWeek(d) {
@@ -25,6 +28,7 @@ export function SessionsTab({ permissions, myUsername }) {
   const [selectedId, setSelectedId] = useState(null);
   const [attendees, setAttendees] = useState(null);
   const [editing, setEditing] = useState(false);
+  const [pendingSession, setPendingSession] = useState(null); // waiting for the guides confirmation
 
   useEffect(() => { load(); }, []);
 
@@ -41,7 +45,9 @@ export function SessionsTab({ permissions, myUsername }) {
       body: JSON.stringify(payload),
     });
     const data = await res.json();
+    if (data.code === "guides_required") { setPendingSession(payload); return; }
     if (!res.ok) { alert("Couldn't create session: " + (data.error || "unknown error")); return; }
+    setPendingSession(null);
     setShowNewSession(false);
     await load();
   }
@@ -105,12 +111,30 @@ export function SessionsTab({ permissions, myUsername }) {
     <div>
       <div className="staff-actions" style={{ marginBottom: 16 }}>
         <span style={{ flex: 1 }} />
-        <button className="btn btn-amber btn-sm" onClick={() => setShowNewSession((v) => !v)}>
+        <button className="btn btn-amber btn-sm" onClick={() => { setShowNewSession((v) => !v); setPendingSession(null); }}>
           {showNewSession ? "Cancel" : "+ New session"}
         </button>
       </div>
 
       {showNewSession && <NewSessionForm onCreate={createSession} permissions={permissions} />}
+
+      {showNewSession && pendingSession && (
+        <div className="session-detail" role="alertdialog" style={{ marginBottom: 16 }}>
+          <h3 style={{ margin: "0 0 8px", fontSize: 15 }}>Before your first session</h3>
+          <p style={{ fontSize: 13 }}>
+            Please confirm that you have read and acknowledged the sessions guides. Your session is not scheduled until you do.
+          </p>
+          {SESSION_GUIDES_URL && (
+            <p style={{ fontSize: 13 }}><a href={SESSION_GUIDES_URL} target="_blank" rel="noreferrer">Open the sessions guides</a></p>
+          )}
+          <div className="staff-actions">
+            <button className="btn btn-primary btn-sm" onClick={() => createSession({ ...pendingSession, acknowledgeGuides: true })}>
+              I have read and acknowledge them
+            </button>
+            <button className="btn btn-ghost btn-sm" onClick={() => setPendingSession(null)}>Not yet</button>
+          </div>
+        </div>
+      )}
 
         <div className="week-strip">
             {weekDays.map((d) => {

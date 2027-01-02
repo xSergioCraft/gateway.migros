@@ -33,7 +33,7 @@ export async function GET() {
 }
 
 // Called by the Roblox server every few seconds with the number of players of
-// rank 12 and below. Locks the current training once that number reaches 10.
+// rank 12 and below. The current training is full while that number is 10 or more.
 export async function POST(req) {
   const body = await req.json().catch(() => null);
   const count = Number(body?.count);
@@ -58,9 +58,9 @@ export async function POST(req) {
   const session = (sessions || []).find((s) => s.status_override !== "completed");
   if (!session) return NextResponse.json({ active: false });
 
-  let lockedAt = session.locked_at;
-  if (!lockedAt && count >= LOCK_COUNT) {
-    lockedAt = new Date(now).toISOString();
+  const full = count >= LOCK_COUNT;
+  const lockedAt = full ? session.locked_at || new Date(now).toISOString() : null;
+  if (full !== Boolean(session.locked_at)) {
     const { error: lockError } = await supabase.from("sessions").update({ locked_at: lockedAt }).eq("id", session.id);
     if (lockError) {
       console.error("external/training lock failed", lockError);

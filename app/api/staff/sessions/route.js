@@ -65,6 +65,27 @@ export async function POST(req) {
     );
   }
 
+  // First session ever for this person: they must confirm the sessions guides.
+  const staffId = String(ctx.robloxId || ctx.username);
+  const { data: ack, error: ackError } = await supabase
+    .from("session_guide_acks")
+    .select("staff_id")
+    .eq("staff_id", staffId)
+    .maybeSingle();
+  if (ackError) return NextResponse.json({ error: ackError.message }, { status: 500 });
+  if (!ack) {
+    if (body.acknowledgeGuides !== true) {
+      return NextResponse.json(
+        { error: "Confirm that you have read the sessions guides first.", code: "guides_required" },
+        { status: 403 }
+      );
+    }
+    const { error: saveError } = await supabase
+      .from("session_guide_acks")
+      .upsert({ staff_id: staffId, username: ctx.username });
+    if (saveError) return NextResponse.json({ error: saveError.message }, { status: 500 });
+  }
+
   const { data, error } = await supabase
     .from("sessions")
     .insert({
