@@ -6,17 +6,8 @@ import { resolveUsernames } from "@/lib/roblox";
 export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
-// Called by the Discord bot (BotGhost "Send an API Request" block) and by
-// the Roblox game (HttpService:GetAsync). Both must send the key either as
-// ?key=... or as a header x-api-key: ...
-export async function GET(req) {
-  const url = new URL(req.url);
-  const key = url.searchParams.get("key") || req.headers.get("x-api-key");
-
-  if (!process.env.EXTERNAL_API_KEY || key !== process.env.EXTERNAL_API_KEY) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
+// Public (no key): read by the Discord bot and the Roblox game.
+export async function GET() {
   const cutoff = new Date(Date.now() - 3 * 60 * 60000).toISOString();
   const { data: sessions, error } = await supabase
     .from("sessions")

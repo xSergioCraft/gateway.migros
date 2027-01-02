@@ -6,11 +6,7 @@ export const dynamic = "force-dynamic";
 export const revalidate = 0;
 
 // Called by the in-game Training Hub: upcoming trainings and whether each is full.
-export async function GET(req) {
-  const key = req.headers.get("x-api-key");
-  if (!process.env.EXTERNAL_API_KEY || key !== process.env.EXTERNAL_API_KEY) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+export async function GET() {
   const now = Date.now();
   const { data, error } = await supabase
     .from("sessions")
@@ -39,10 +35,6 @@ export async function GET(req) {
 // Called by the Roblox server every few seconds with the number of players of
 // rank 12 and below. Locks the current training once that number reaches 10.
 export async function POST(req) {
-  const key = req.headers.get("x-api-key");
-  if (!process.env.EXTERNAL_API_KEY || key !== process.env.EXTERNAL_API_KEY) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
   const body = await req.json().catch(() => null);
   const count = Number(body?.count);
   if (!Number.isInteger(count) || count < 0) {
