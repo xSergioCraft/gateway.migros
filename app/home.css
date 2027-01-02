@@ -624,3 +624,5 @@ body:has(.mh-subpage) {
 .mh-shell-footer ~ .mh-footer { display: none; }
 /* Buttons without their own colour (e.g. session cards) use the light page text, not browser black. */
 :where(.mh-subpage) button { color: inherit; }
+/* Same top bar on every page: solid, so the page behind cannot change its colour. */
+.mh-header { background: #29221e; }
