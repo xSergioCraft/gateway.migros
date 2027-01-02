@@ -11,7 +11,8 @@ export default function LegalPage({ params }) {
   if (!Object.hasOwn(PAGES, params.slug)) notFound();
   const page = PAGES[params.slug];
   return (
-    <main className="legal-page">
+    <main className="mh-subpage legal-subpage">
+      <div className="legal-page">
       <h1>{page.title}</h1>
       <p>Last updated: 01.01.2027</p>
       {page.sections.map(([heading, paragraphs]) => (
@@ -35,6 +36,7 @@ export default function LegalPage({ params }) {
         {LEGAL_LINKS.map((l) => <Link key={l.slug} href={`/legal/${l.slug}`}>{l.title}</Link>)}
         <Link href="/">Home</Link>
       </nav>
+      </div>
     </main>
   );
 }

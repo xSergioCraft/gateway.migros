@@ -1,19 +1,25 @@
 "use client";
 
-import { LEGAL_LINKS } from "@/lib/legal";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSite } from "@/components/SiteShell";
-import { Icon, BrandMark } from "@/components/HomeParts";
+import { Icon } from "@/components/HomeParts";
 import { isUpcoming } from "@/lib/postings";
 
 const DEPARTMENTS = [
-  { icon: "basket", name: "Store Colleague", text: "Run the floor, welcome shoppers and keep every aisle ready." },
-  { icon: "shield", name: "Security Guard", text: "Protect the community and help everyone have a safe visit." },
-  { icon: "users", name: "Supervision Team", text: "Lead shifts, support colleagues and maintain daily standards." },
-  { icon: "building", name: "Corporate Team", text: "Shape policy and keep the corporation moving with purpose." },
-  { icon: "code", name: "Development Team", text: "Build, test and improve the systems behind the experience." },
-  { icon: "crown", name: "Ownership Team", text: "Guide the vision and make decisions for the community." }
+
+  { icon: "briefcase", name: "Store Colleague", text: "Handles daily store operations, assists customers and ensures shelves are stocked and organized." },
+
+  { icon: "briefcase", name: "Security Guard", text: "Maintains store safety, prevents disruptive behavior and ensures a secure environment for customers and staff." },
+
+  { icon: "briefcase", name: "Supervision Team", text: "Oversees staff performance, monitors daily operations and ensures employees follow company standards." },
+
+  { icon: "briefcase", name: "Corporate Team", text: "Manages corporate affairs, company policies and administrative operations to support the corporation." },
+
+  { icon: "briefcase", name: "Development Team", text: "Creates, maintains and improves the corporation's games, systems and technological projects." },
+
+  { icon: "briefcase", name: "Ownership Team", text: "Oversees the corporation's leadership, makes major decisions and guides its long-term vision and growth." }
+
 ];
 
 /* ---------- Page ---------- */
@@ -38,16 +44,14 @@ export default function HomePage() {
     <div className="mh-page">
       <section className="mh-hero">
         <div className="mh-wrap">
-          <div className="mh-hero-copy">
-            {hiring && <Link href="/careers" className="mh-pill"><span className="mh-status-dot"></span>Positions open</Link>}
-            <h1>Your local market.<br /><span>Every day.</span></h1>
-            <p className="mh-lede">
-              Fresh groceries, trusted brands and a friendly community, all in one supermarket roleplay on Roblox.
-            </p>
-            <div className="mh-hero-actions">
-              <Link href="/careers" className="mh-btn mh-btn-solid">Join our team <Icon name="arrow" /></Link>
-              <Link href="/schedule" className="mh-btn mh-btn-ghost">View sessions <Icon name="calendar" /></Link>
-            </div>
+          {hiring && <Link href="/careers" className="mh-pill"><Icon name="store" />Now hiring</Link>}
+          <h1>Your Local Market, Every Day<span className="mh-dot">.</span></h1>
+          <p className="mh-lede">
+            Fresh groceries, trusted brands and a friendly community, all in one supermarket roleplay on Roblox.
+          </p>
+          <div className="mh-hero-actions">
+            <Link href="/careers" className="mh-btn mh-btn-solid">Join Our Team <Icon name="arrow" /></Link>
+            <Link href="/schedule" className="mh-btn mh-btn-ghost">View Sessions <Icon name="arrow" /></Link>
           </div>
         </div>
       </section>
@@ -78,37 +82,6 @@ export default function HomePage() {
         </div>
       </section>
 
-      <section className="mh-feature">
-        <div className="mh-wrap">
-          <div className="mh-feature-copy">
-            <span className="mh-kicker">Built for the community</span>
-            <h2>A place to play,<br />work and belong.</h2>
-            <p>From opening shifts to weekend events, Migros brings people together through a welcoming roleplay experience.</p>
-            <Link href="/schedule" className="mh-text-link">Explore upcoming sessions <Icon name="arrow" /></Link>
-          </div>
-          <div className="mh-feature-grid">
-            <article>
-              <Icon name="calendar" />
-              <span>01</span>
-              <h3>Scheduled sessions</h3>
-              <p>Know what is happening and where to be.</p>
-            </article>
-            <article>
-              <Icon name="briefcase" />
-              <span>02</span>
-              <h3>Clear applications</h3>
-              <p>Find a role and follow every step with confidence.</p>
-            </article>
-            <article>
-              <Icon name="users" />
-              <span>03</span>
-              <h3>Real teamwork</h3>
-              <p>Collaborate with a community that knows your name.</p>
-            </article>
-          </div>
-        </div>
-      </section>
-
       <section className="mh-offer" id="departments">
         <div className="mh-wrap">
           <div className="mh-offer-head">
@@ -126,43 +99,6 @@ export default function HomePage() {
           </div>
         </div>
       </section>
-
-      <div className="mh-footer" role="contentinfo">
-        <div className="mh-wrap mh-foot-grid">
-          <div>
-            <Link href="/" className="mh-brand" aria-label="Migros Corporation home">
-              <BrandMark />
-              <span className="mh-brand-text">
-                <span className="mh-brand-name" style={{ color: "var(--mh-fg)" }}>Migros Corporation</span>
-                <span className="mh-brand-sub">Your local market, every day</span>
-              </span>
-            </Link>
-            <p>A community-focused Roblox supermarket with fresh groceries and friendly service every day of the week.</p>
-          </div>
-          <nav className="mh-foot-col" aria-label="Footer">
-            <h4>Explore</h4>
-            <ul>
-              <li><Link href="/schedule">Sessions</Link></li>
-              <li><Link href="/careers">Careers</Link></li>
-              <li><a href="#departments">Departments</a></li>
-            </ul>
-          </nav>
-          <nav className="mh-foot-col" aria-label="Legal">
-            <h4>Legal</h4>
-            <ul>
-              {LEGAL_LINKS.map((l) => (
-                <li key={l.slug}><Link href={`/legal/${l.slug}`}>{l.title}</Link></li>
-              ))}
-            </ul>
-          </nav>
-        </div>
-        <div className="mh-legal">
-          <div className="mh-wrap">
-            Migros Corporation is a Roblox Shopping Community and is not affiliated with, endorsed by, or connected to
-            Migros Corporation SA or any real retail company.
-          </div>
-        </div>
-      </div>
     </div>
   );
 }
