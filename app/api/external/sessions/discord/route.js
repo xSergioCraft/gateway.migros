@@ -42,7 +42,10 @@ export async function GET() {
     });
   }
 
-  const sessionsOut = (sessions || []).map((session) => {
+  // Finished sessions stay off the board.
+  const active = (sessions || []).filter((session) => shapeSession(session).status !== "completed");
+
+  const sessionsOut = active.map((session) => {
     const shaped = shapeSession(session, counts[session.id]);
     return {
       id: shaped.id,
