@@ -420,7 +420,6 @@ function HomeTopbar({ authUser, authLoading, staff, hasAnyLoaPermission, pathnam
   const links = [
     { href: "/", label: "Home", current: pathname === "/" },
     { href: "/schedule", label: "Sessions", current: pathname === "/schedule" },
-    { href: "/training", label: "Training Hub", current: pathname === "/training" },
     { href: "/#departments", label: "Departments" },
     { href: "/careers", label: "Careers", current: pathname === "/careers" },
     ...(hasAnyLoaPermission ? [{ href: "/loa", label: "LOA", current: pathname === "/loa" }] : []),
