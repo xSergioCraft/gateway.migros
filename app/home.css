@@ -622,3 +622,5 @@ body:has(.mh-subpage) {
 .mh-subpage .careers-auth-wrap .hero h1 { font-size: clamp(2.4rem, 6vw, 3.6rem); }
 /* The shared footer already has the disclaimer, so hide the extra one from SiteShell. */
 .mh-shell-footer ~ .mh-footer { display: none; }
+/* Buttons without their own colour (e.g. session cards) use the light page text, not browser black. */
+:where(.mh-subpage) button { color: inherit; }
