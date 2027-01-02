@@ -45,7 +45,10 @@ export async function GET() {
 
   // Flat, simple shape on purpose - easy to read from BotGhost variables and
   // from Roblox Lua without any nested parsing gymnastics.
-  const sessionsOut = (sessions || []).map((s) => {
+  // Finished sessions are left out.
+  const active = (sessions || []).filter((s) => shapeSession(s).status !== "completed");
+
+  const sessionsOut = active.map((s) => {
     const shaped = shapeSession(s, counts[s.id]);
     return {
       id: shaped.id,
